@@ -6,3 +6,11 @@ Fallos que Testing detectó en las entregas de Develop y cómo se corrigieron.
 |---|---|---|---|---|
 | 2026-11-25 | 3 | D14 | En el listado de clientes, el enlace `tel:` del teléfono no tenía clase y le faltaba `min-h-11` (`clientes/page.tsx`). | Se le aplicó `claseEnlace` (`inline-flex min-h-11 …`), igual que al resto de enlaces del listado. |
 | 2026-11-25 | 3 | D12 / D03 | `filtroVehiculos` (búsqueda por matrícula normalizada) vivía dentro de `vehiculos/page.tsx` sin tests: quitar la normalización no habría hecho fallar ningún test. | Se movió a `src/lib/vehiculos.ts` con 5 tests (p. ej. `"1234 bcd"` → `matricula.ilike."%1234BCD%"`, vacíos → null, escapado de `,()"` y `%_`). |
+
+## Detectados en la prueba manual
+
+Fallos que Testing no detectó: aparecieron al probar la app en el navegador.
+
+| Fecha | Fase | Fallo | Por qué no se detectó | Corrección de Develop |
+|---|---|---|---|---|
+| 2026-12-20 | 4 | Tras enviar un formulario, los desplegables volvían a su valor inicial. Al guardar un IVA del 10 % se mostraba 21 %, y un segundo guardado lo restauraba. | No había tests que enviaran los formularios y comprobaran el desplegable después. | `key` en el `<select>` de `CampoSelector` y 13 tests de los formularios de órdenes, líneas y vehículos. Testing lo aprobó tras comprobar que 7 fallan sin la corrección. |

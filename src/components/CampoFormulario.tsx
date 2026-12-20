@@ -91,7 +91,14 @@ export function CampoAreaTexto({
   );
 }
 
-/** Selector con etiqueta y error accesible. */
+/**
+ * Selector con etiqueta y error accesible.
+ *
+ * Al terminar una Server Action, React resetea el formulario y el `<select>` vuelve a la opción
+ * por defecto del DOM, que React solo fija al montar: un cambio posterior de `defaultValue` se
+ * ignora (en `<input>` y `<textarea>` sí se aplica). Con `key` se vuelve a montar solo el
+ * `<select>` cuando cambia `defaultValue`, y el reset deja el valor correcto.
+ */
 export function CampoSelector({
   id,
   etiqueta,
@@ -104,6 +111,7 @@ export function CampoSelector({
   return (
     <Envoltorio id={id} etiqueta={etiqueta} error={error} ayuda={ayuda}>
       <select
+        key={String(props.defaultValue)}
         {...props}
         {...atributosAccesibles({ id, etiqueta, error, ayuda })}
         className={className ? `${claseCampo} ${className}` : claseCampo}

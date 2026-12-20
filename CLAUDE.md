@@ -52,4 +52,4 @@ Nada está terminado sin `npm run check` en verde y veredicto APROBADO.
 
 Detalle de las fases 9–12 en docs/plan-fases-9-12.md. No se empiezan hasta tener la fase 8 desplegada.
 
-Estado actual: Fase 3 terminada. Fase 4 implementada, pendiente de corregir los selectores (Tipo e IVA vuelven a su valor anterior tras enviar el formulario) y de terminar la prueba manual. Nota: `next dev` usa `.next-dev` y `next build` usa `.next`.
+Estado actual: Fase 3 terminada. Fase 4 implementada, pendiente de terminar la prueba manual. Nota: `next dev` usa `.next-dev` y `next build` usa `.next`.

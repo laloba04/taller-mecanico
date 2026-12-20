@@ -22,9 +22,16 @@ Problemas que constan en el historial de git o en el código. Los fallos que Tes
 - **Qué pasaba:** los avisos 0028 y 0029 señalaban que `rls_auto_enable()`, una función creada por Supabase con el proyecto, se podía invocar desde la API.
 - **Solución:** una migración revoca el permiso de ejecución a `public`, `anon` y `authenticated`, sin modificar la función (`ca797f1`).
 
+### Los desplegables perdían el valor tras enviar el formulario
+- **Qué pasaba:** después de guardar un IVA del 10 %, el desplegable volvía a 21 %, y al guardar otra vez la orden cambiaba al 21 %. Con un error en otro campo, "Mano de obra" volvía a "Pieza".
+- **Causa:** React reinicia el formulario cuando termina la acción. En un `<select>` ya montado ignora los cambios de `defaultValue`, así que se recuperaba el valor inicial.
+- **Solución:** `CampoSelector` usa `defaultValue` como `key`: si cambia, se vuelve a montar solo ese `<select>`.
+- **Tests:** `FormularioOrden.test.tsx`, `FormularioLinea.test.tsx` y `FormularioVehiculo.test.tsx`.
+
 ## Limitaciones actuales
 
 - **Confirmación de email:** con el enlace por defecto (`code`), la sesión solo se abre sola en el navegador donde se hizo el registro.
+- **Foco en los desplegables:** si el foco está en un desplegable justo cuando termina el guardado y su valor guardado cambia, se pierde el foco.
 - **Listados:** clientes, vehículos y órdenes muestran 100 filas como máximo, sin paginación. Al llegar al límite, la página lo avisa.
 - **Búsqueda de órdenes:** tiene en cuenta hasta 100 vehículos por criterio (matrícula o nombre), porque sus ids viajan en la URL de la consulta.
 - **Tipos de la base de datos:** `src/lib/supabase/tipos.ts` está escrito a mano. Si cambia el esquema, hay que actualizarlo.
