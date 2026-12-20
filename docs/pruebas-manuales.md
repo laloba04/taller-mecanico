@@ -1,0 +1,30 @@
+# Pruebas manuales
+
+Pruebas hechas a mano en el navegador. Una fase no se marca como terminada hasta completar las suyas.
+
+## Fase 4 · Órdenes de trabajo
+
+Se usa la orden de prueba de `1234BCD`. Las pruebas 12–14 van al final y en ese orden, porque entregar no se puede deshacer.
+
+| N.º | Prueba | Resultado esperado | Resultado |
+|---|---|---|---|
+| 1 | Añadir 2 × 45,90 € de piezas y 1,5 × 33,33 € de mano de obra, con IVA del 21 % | Base 141,80 €, IVA 29,78 €, total 171,58 € | Correcto (2026-12-20) |
+| 2 | Añadir una línea con cantidad 0, cantidad 1,555 o precio -5 | Error en el campo y no se guarda | Correcto (2026-12-20) |
+| 3 | Guardar el IVA al 10 %, guardar otra vez sin tocar nada y recargar | Sigue en 10 % y el total es 155,98 € | Falló el 2026-12-20; corregido en `386e112`. Repetida el mismo día: bien, también por Maria |
+| 4 | Elegir "Mano de obra" con cantidad 0; después corregirla y añadir | Conserva "Mano de obra" tras el error y se guarda con ese tipo | Falló el 2026-12-20; corregido en `386e112`. Repetida el mismo día: bien |
+| 5 | Vehículo nuevo: elegir cliente y guardar sin matrícula | El cliente se conserva tras el error | Bien (2026-12-20) |
+| 6 | Editar vehículo: abrir "Editar", borrar la matrícula y guardar | El cliente actual sale elegido y se conserva tras el error | Bien (2026-12-20) |
+| 7 | "Nueva orden" desde la ficha del vehículo | El vehículo sale elegido | Bien (2026-12-20) |
+| 8 | Filtrar el listado por "Recibido" y por "Entregado" | La orden solo sale en su estado | Bien (2026-12-20), antes y después de entregarla |
+| 9 | Buscar `1234 bcd` y `juan`, también con un filtro puesto | Encuentra la orden y mantiene el filtro | Bien (2026-12-20) |
+| 10 | Vista móvil del listado y de la ficha | Tarjetas, menú abajo y nada fuera de la pantalla | Bien (2026-12-20), en marcos de 390 × 844 px |
+| 11 | Dos pestañas con la orden en "Recibido": avanzar en la primera y, sin recargar, avanzar en la segunda | "La orden ha cambiado; recarga la página." y el estado no vuelve a avanzar | Bien (2026-12-20): se quedó en "En reparación" |
+| 12 | Dejar una pestaña abierta con la orden en "Listo para entregar" y entregarla desde otra | Estado "Entregado", fecha de entrega de hoy y sin formularios | Bien (2026-12-20) |
+| 13 | Desde la pestaña vieja, añadir una línea | "Orden entregada: no se puede modificar." y no se guarda | Bien (2026-12-20) |
+| 14 | Desde la pestaña vieja, cambiar el IVA | "Orden entregada: no se puede modificar." y no se guarda | Bien (2026-12-20): sigue en 10 % |
+
+### Notas
+- **Quién las hizo:** el orquestador, en Chrome y con la app en local (`npm run dev`). Maria repitió a mano la prueba 3 con una orden nueva (100 € al 10 %).
+- **Prueba 10:** Chrome no permitió estrechar la ventana, así que la app se cargó en marcos de 390 px, que aplican los mismos estilos. No se ha probado en un móvil real.
+- **Prueba 11:** el aviso solo sale al avanzar el estado. Cambiar el IVA desde la segunda pestaña se guarda, porque la acción lee el estado actual y una orden en reparación se puede editar.
+- **Pruebas 13 y 14:** el error lo da la Server Action, que comprueba el estado antes de escribir. El trigger de la base de datos es una segunda barrera y estas pruebas no llegan a él.

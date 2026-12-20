@@ -231,6 +231,7 @@ Variables nuevas (en `.env.example` y en Vercel, nunca en el chat): `RESEND_API_
   - IDOR en `/seguimiento/[token]` y `/presupuesto/[token]`.
   - Inyección en el buscador: el `.or()` de PostgREST ya escapa la entrada (`src/lib/busqueda.ts`); intentar saltárselo.
   - XSS en formularios y buscador.
+  - Trigger de órdenes entregadas: escribir directamente en la base de datos, sin pasar por la app (añadir, cambiar y borrar líneas, y cambiar IVA, descripción o estado), y comprobar que lo rechaza. Pendiente de la fase 4: sus pruebas manuales no llegan al trigger.
   - **Fuerza bruta en el login: solo en local**, comprobando la configuración de límites de Supabase Auth.
 - Cada fallo encontrado: se arregla y se añade un test que lo reproduce (pgTAP con dos usuarios para el RLS, Vitest para la app), para que no vuelva a aparecer.
 - Los tests de RLS se ejecutan en el CI con Supabase local (`supabase test db`).

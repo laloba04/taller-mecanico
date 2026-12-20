@@ -40,7 +40,7 @@ Nada está terminado sin `npm run check` en verde y veredicto APROBADO.
 1. Supabase (esquema + RLS) + CI en GitHub ✅
 2. Auth + layout móvil ✅
 3. Clientes y vehículos ✅
-4. Órdenes de trabajo (estados, líneas, IVA, total)
+4. Órdenes de trabajo (estados, líneas, IVA, total) ✅
 5. Historial por matrícula + panel
 6. PDF presupuesto/factura
 7. Borrador de orden con IA (Groq)
@@ -52,4 +52,4 @@ Nada está terminado sin `npm run check` en verde y veredicto APROBADO.
 
 Detalle de las fases 9–12 en docs/plan-fases-9-12.md. No se empiezan hasta tener la fase 8 desplegada.
 
-Estado actual: Fase 3 terminada. Fase 4 implementada, pendiente de terminar la prueba manual. Nota: `next dev` usa `.next-dev` y `next build` usa `.next`.
+Estado actual: Fase 4 terminada (órdenes con estados, líneas, IVA y total; CI en verde y pruebas manuales en `docs/pruebas-manuales.md`). Antes de la Fase 5: corregir la actualización perdida al editar una orden (`docs/problemas.md`). Nota: `next dev` usa `.next-dev` y `next build` usa `.next`.

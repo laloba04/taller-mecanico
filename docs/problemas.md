@@ -28,6 +28,14 @@ Problemas que constan en el historial de git o en el código. Los fallos que Tes
 - **Solución:** `CampoSelector` usa `defaultValue` como `key`: si cambia, se vuelve a montar solo ese `<select>`.
 - **Tests:** `FormularioOrden.test.tsx`, `FormularioLinea.test.tsx` y `FormularioVehiculo.test.tsx`.
 
+## Pendientes de corregir
+
+### Actualización perdida al editar una orden desde una pestaña desactualizada
+- **Qué pasa:** si la orden cambia en otra pestaña, guardar el IVA o la descripción desde la antigua pisa ese cambio sin avisar. Detectado al revisar el código el 2026-12-20.
+- **Causa:** `actualizarOrden` lee el estado actual justo antes de guardar, pero no comprueba qué versión de la orden veía el usuario.
+- **Solución prevista:** control de concurrencia optimista. El formulario enviará la versión que vio (`updated_at` o una columna de versión) y solo se guardará si coincide. Si no, saldrá "La orden ha cambiado; recarga la página." y no se guardará nada.
+- **Cuándo:** después de las pruebas manuales de la fase 4, empezando por un test que reproduzca el fallo.
+
 ## Limitaciones actuales
 
 - **Confirmación de email:** con el enlace por defecto (`code`), la sesión solo se abre sola en el navegador donde se hizo el registro.
