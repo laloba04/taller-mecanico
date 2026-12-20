@@ -33,6 +33,7 @@ Nada está terminado sin `npm run check` en verde y veredicto APROBADO.
 - Secretos solo en `.env.local` (los agentes no lo leen ni lo editan) y en Vercel. `.env.example` sin valores.
 - Parar al final de cada fase para revisión del usuario. Pedir permiso antes de crear recursos externos.
 - Supabase: usar el proyecto existente `taller-mecanico` del usuario.
+- En las tareas de seguridad, el paso Ataca lo hace Maria: el orquestador prepara la lista de pruebas y espera sus resultados. Nunca crear cuentas externas (SonarQube Cloud, Snyk, API de Anthropic) ni configurar secretos: pedírmelo a mí.
 
 ## Plan por fases
 0. Base y agentes ✅
@@ -44,5 +45,11 @@ Nada está terminado sin `npm run check` en verde y veredicto APROBADO.
 6. PDF presupuesto/factura
 7. Borrador de orden con IA (Groq)
 8. Datos demo + Vercel público + README final
+9. Solicitudes de presupuesto
+10. Seguimiento público + aviso por email
+11. Casos parecidos con IA
+12. DevSecOps
 
-Estado actual: Fase 3 terminada (clientes y vehículos con búsqueda, matrícula normalizada, CI en verde). Fase 4 en curso. Nota: `next dev` usa `.next-dev` y `next build` usa `.next`.
+Detalle de las fases 9–12 en docs/plan-fases-9-12.md. No se empiezan hasta tener la fase 8 desplegada.
+
+Estado actual: Fase 3 terminada. Fase 4 implementada, pendiente de corregir los selectores (Tipo e IVA vuelven a su valor anterior tras enviar el formulario) y de terminar la prueba manual. Nota: `next dev` usa `.next-dev` y `next build` usa `.next`.

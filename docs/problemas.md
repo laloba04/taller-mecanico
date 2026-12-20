@@ -1,0 +1,31 @@
+# Problemas encontrados y limitaciones
+
+Problemas que constan en el historial de git o en el código. Los fallos que Testing devolvió a Develop están en [`agentes.md`](agentes.md).
+
+## Resueltos
+
+### La confirmación del email fallaba
+- **Qué pasaba:** al abrir el enlace del correo, el intercambio del `code` por la sesión podía fallar.
+- **Causa:** el middleware refrescaba la sesión también en `/auth/*`. Si había una cookie de sesión inválida, se borraba junto con la cookie del code verifier de PKCE.
+- **Solución:** el middleware ya no toca `/auth/*` (`64f1092`).
+- **Test:** `src/middleware.test.ts` comprueba que esas rutas no llaman a Supabase (`bfeba1e`).
+
+### Enlace de confirmación abierto en otro navegador
+- **Qué pasaba:** el code verifier vive en las cookies del navegador donde se hizo el registro. En otro navegador no se puede iniciar la sesión, aunque el email ya haya quedado confirmado.
+- **Solución:** se distingue ese caso y se muestra un aviso propio en `/login`: basta con iniciar sesión (`64f1092`). El registro del servidor indica además qué cookies de PKCE llegaron, solo por su nombre (`bfeba1e`).
+
+### `next build` pisaba al servidor de desarrollo
+- **Qué pasaba:** `next dev` y `next build` escribían en la misma carpeta `.next`.
+- **Solución:** `next dev` usa `.next-dev` (`4a50917`).
+
+### Avisos del Security Advisor de Supabase
+- **Qué pasaba:** los avisos 0028 y 0029 señalaban que `rls_auto_enable()`, una función creada por Supabase con el proyecto, se podía invocar desde la API.
+- **Solución:** una migración revoca el permiso de ejecución a `public`, `anon` y `authenticated`, sin modificar la función (`ca797f1`).
+
+## Limitaciones actuales
+
+- **Confirmación de email:** con el enlace por defecto (`code`), la sesión solo se abre sola en el navegador donde se hizo el registro.
+- **Listados:** clientes, vehículos y órdenes muestran 100 filas como máximo, sin paginación. Al llegar al límite, la página lo avisa.
+- **Búsqueda de órdenes:** tiene en cuenta hasta 100 vehículos por criterio (matrícula o nombre), porque sus ids viajan en la URL de la consulta.
+- **Tipos de la base de datos:** `src/lib/supabase/tipos.ts` está escrito a mano. Si cambia el esquema, hay que actualizarlo.
+- **RLS y triggers:** no hay tests automáticos que los ejecuten contra una base de datos. Los tests actuales son de Vitest.
