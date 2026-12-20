@@ -41,6 +41,7 @@ describe("FormularioOrden (edición)", () => {
       <FormularioOrden
         accion={accion}
         id="orden-1"
+        version="2026-12-20T10:00:00.123456+00:00"
         valoresIniciales={{ vehiculo_id: "", descripcion: "Frenos", iva_porcentaje: iva }}
         textoBoton="Guardar cambios"
       />,
@@ -62,6 +63,35 @@ describe("FormularioOrden (edición)", () => {
     await enviar(accion, "Guardar cambios");
     expect(enviados[1].iva_porcentaje).toBe("10");
     expect(selector("IVA").value).toBe("10");
+  });
+
+  it("impide que el navegador restaure el IVA y la versión al recargar", () => {
+    montar();
+    expect(selector("IVA").getAttribute("autocomplete")).toBe("off");
+    const version = document.querySelector('input[name="version"]');
+    expect(version?.getAttribute("autocomplete")).toBe("off");
+  });
+
+  it("envía tal cual la versión que recibió, con sus microsegundos", async () => {
+    const version = "2026-12-20T10:00:00.123456+00:00";
+    const versiones: (FormDataEntryValue | null)[] = [];
+    const accion = vi.fn(
+      async (_previo: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> => {
+        versiones.push(formData.get("version"));
+        return {};
+      },
+    );
+    render(
+      <FormularioOrden
+        accion={accion}
+        id="orden-1"
+        version={version}
+        valoresIniciales={{ vehiculo_id: "", descripcion: "", iva_porcentaje: "21" }}
+        textoBoton="Guardar cambios"
+      />,
+    );
+    await enviar(accion, "Guardar cambios");
+    expect(versiones).toEqual([version]);
   });
 
   it("conserva un IVA fuera de la lista y permite cambiarlo", async () => {
@@ -98,6 +128,12 @@ describe("FormularioOrden (alta)", () => {
     );
     return { accion, enviados };
   }
+
+  it("no envía versión", async () => {
+    const { accion } = montar("v1");
+    await enviar(accion, "Crear orden");
+    expect((accion.mock.calls[0][1] as FormData).has("version")).toBe(false);
+  });
 
   it("preselecciona el vehículo indicado, o la opción vacía", () => {
     montar("v2");

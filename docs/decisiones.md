@@ -23,9 +23,10 @@ Decisiones que ya están en el código, con el motivo que consta en los comentar
 - **Dónde:** `src/lib/estados.ts`, `20261125000000_transiciones_orden.sql`, D11, commit `ff6e7c0`.
 
 ## Cambios simultáneos en una orden
-- **Decisión:** al avanzar el estado o editar la orden, el `update` exige que siga en el estado leído. Si no, se pide recargar la página.
+- **Decisión:** control de concurrencia optimista. Al editar el IVA o la descripción, el `update` exige que `updated_at` sea el que vio el usuario. Al avanzar el estado, exige que la orden siga en el estado que vio. Si no, se pide recargar la página.
+- **Por qué `updated_at` y no una columna de versión:** ya existe y un trigger lo cambia en cada modificación, así que no hace falta una migración. Se envía como texto exacto, porque `Date` perdería los microsegundos.
 - **Motivo:** que dos cambios a la vez no se pisen.
-- **Dónde:** `src/app/(app)/ordenes/actions.ts`, commit `dca61e9`.
+- **Dónde:** `src/app/(app)/ordenes/actions.ts`, `src/app/(app)/ordenes/FormularioOrden.tsx`.
 
 ## Matrícula siempre normalizada
 - **Decisión:** se guarda y se busca en mayúsculas y sin espacios, guiones ni puntos. La base de datos lo refuerza con una restricción.

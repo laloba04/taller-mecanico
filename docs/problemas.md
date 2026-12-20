@@ -28,18 +28,17 @@ Problemas que constan en el historial de git o en el código. Los fallos que Tes
 - **Solución:** `CampoSelector` usa `defaultValue` como `key`: si cambia, se vuelve a montar solo ese `<select>`.
 - **Tests:** `FormularioOrden.test.tsx`, `FormularioLinea.test.tsx` y `FormularioVehiculo.test.tsx`.
 
-## Pendientes de corregir
-
 ### Actualización perdida al editar una orden desde una pestaña desactualizada
-- **Qué pasa:** si la orden cambia en otra pestaña, guardar el IVA o la descripción desde la antigua pisa ese cambio sin avisar. Detectado al revisar el código el 2026-12-20.
-- **Causa:** `actualizarOrden` lee el estado actual justo antes de guardar, pero no comprueba qué versión de la orden veía el usuario.
-- **Solución prevista:** control de concurrencia optimista. El formulario enviará la versión que vio (`updated_at` o una columna de versión) y solo se guardará si coincide. Si no, saldrá "La orden ha cambiado; recarga la página." y no se guardará nada.
-- **Cuándo:** después de las pruebas manuales de la fase 4, empezando por un test que reproduzca el fallo.
+- **Qué pasaba:** si la orden cambiaba en otra pestaña, guardar el IVA o la descripción desde la antigua pisaba ese cambio sin avisar.
+- **Causa:** `actualizarOrden` leía el estado justo antes de guardar, pero no comprobaba qué versión de la orden veía el usuario.
+- **Solución:** control de concurrencia optimista. El formulario envía el `updated_at` que vio y el `update` solo se aplica si coincide. Si no, sale "La orden ha cambiado; recarga la página." y no se guarda nada.
+- **Tests:** `actualizarOrden.test.tsx`, `FormularioOrden.test.tsx` y `ordenes.test.ts`.
 
 ## Limitaciones actuales
 
 - **Confirmación de email:** con el enlace por defecto (`code`), la sesión solo se abre sola en el navegador donde se hizo el registro.
 - **Foco en los desplegables:** si el foco está en un desplegable justo cuando termina el guardado y su valor guardado cambia, se pierde el foco.
+- **Aviso de orden cambiada:** salta con cualquier cambio en los datos de la orden, aunque en la otra pestaña solo se avanzara el estado. Al recargar se pierde lo escrito.
 - **Listados:** clientes, vehículos y órdenes muestran 100 filas como máximo, sin paginación. Al llegar al límite, la página lo avisa.
 - **Búsqueda de órdenes:** tiene en cuenta hasta 100 vehículos por criterio (matrícula o nombre), porque sus ids viajan en la URL de la consulta.
 - **Tipos de la base de datos:** `src/lib/supabase/tipos.ts` está escrito a mano. Si cambia el esquema, hay que actualizarlo.

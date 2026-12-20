@@ -56,16 +56,15 @@ async function leerEstado(supabase: ClienteSupabase, id: string): Promise<Lectur
   return { tipo: "ok", estado: data.estado };
 }
 
-/** Comprueba que la orden existe y se puede modificar; devuelve el mensaje de error o el estado. */
+/** Comprueba que la orden existe y se puede modificar; devuelve el mensaje de error o null. */
 async function comprobarEditable(
   supabase: ClienteSupabase,
   id: string,
-): Promise<{ error: string } | { estado: EstadoOrden }> {
+): Promise<string | null> {
   const lectura = await leerEstado(supabase, id);
-  if (lectura.tipo === "error") return { error: ERROR_CARGA };
-  if (lectura.tipo === "no-encontrada") return { error: NO_ENCONTRADA };
-  if (!esEditable(lectura.estado)) return { error: ORDEN_ENTREGADA };
-  return { estado: lectura.estado };
+  if (lectura.tipo === "error") return ERROR_CARGA;
+  if (lectura.tipo === "no-encontrada") return NO_ENCONTRADA;
+  return esEditable(lectura.estado) ? null : ORDEN_ENTREGADA;
 }
 
 export async function crearOrden(
@@ -93,36 +92,42 @@ export async function crearOrden(
   redirect(`/ordenes/${data.id}`);
 }
 
-/** Edita descripción e IVA (solo si la orden no está entregada). */
+/** Edita descripción e IVA, solo si la orden no está entregada y sigue en la versión que veía el usuario. */
 export async function actualizarOrden(
   _estadoPrevio: EstadoFormulario,
   formData: FormData,
 ): Promise<EstadoFormulario> {
   const valores = valoresFormulario(formData, CAMPOS_EDITAR_ORDEN);
-  const resultado = esquemaActualizarOrden.safeParse({ ...valores, id: textoDe(formData, "id") });
+  const resultado = esquemaActualizarOrden.safeParse({
+    ...valores,
+    id: textoDe(formData, "id"),
+    version: textoDe(formData, "version"),
+  });
   if (!resultado.success) {
     const errores = erroresPorCampo(resultado.error);
     if (errores.id) return { error: NO_ENCONTRADA, valores };
+    if (errores.version) return { error: ORDEN_CAMBIADA, conflicto: true, valores };
     return { errores, valores };
   }
-  const { id, descripcion, iva_porcentaje } = resultado.data;
+  const { id, version, descripcion, iva_porcentaje } = resultado.data;
 
   const supabase = await crearClienteServidor();
-  const comprobacion = await comprobarEditable(supabase, id);
-  if ("error" in comprobacion) return { error: comprobacion.error, valores };
+  const noEditable = await comprobarEditable(supabase, id);
+  if (noEditable) return { error: noEditable, valores };
 
-  // `.eq("estado", …)`: si alguien la ha entregado entretanto, no se actualiza nada.
+  // `.eq("updated_at", …)`: si la orden ha cambiado desde que se mostró, no se actualiza nada.
   const { data, error } = await supabase
     .from("ordenes")
     .update({ descripcion, iva_porcentaje })
     .eq("id", id)
-    .eq("estado", comprobacion.estado)
-    .select("id");
+    .eq("updated_at", version)
+    .select("updated_at");
   if (error) return { error: mensajeErrorBD(error, "orden"), valores };
-  if (data.length === 0) return { error: ORDEN_CAMBIADA, valores };
+  const guardada = data[0];
+  if (!guardada) return { error: ORDEN_CAMBIADA, conflicto: true, valores };
 
   revalidarOrdenes(id);
-  return { exito: "Cambios guardados.", valores };
+  return { exito: "Cambios guardados.", valores, version: guardada.updated_at };
 }
 
 /** Pasa la orden al estado siguiente (D11), solo si sigue en el estado que veía el usuario. */
@@ -171,8 +176,8 @@ export async function anadirLinea(
   const { orden_id, tipo, descripcion, cantidad, precio } = resultado.data;
 
   const supabase = await crearClienteServidor();
-  const comprobacion = await comprobarEditable(supabase, orden_id);
-  if ("error" in comprobacion) return { error: comprobacion.error, valores };
+  const noEditable = await comprobarEditable(supabase, orden_id);
+  if (noEditable) return { error: noEditable, valores };
 
   // Si la orden se entrega entre la comprobación y el insert, lo rechaza el trigger.
   const { error } = await supabase.from("lineas_orden").insert({
@@ -205,8 +210,8 @@ export async function eliminarLinea(
   if (errorLectura) return { error: ERROR_CARGA };
   if (!linea) return { error: LINEA_NO_ENCONTRADA };
 
-  const comprobacion = await comprobarEditable(supabase, linea.orden_id);
-  if ("error" in comprobacion) return { error: comprobacion.error };
+  const noEditable = await comprobarEditable(supabase, linea.orden_id);
+  if (noEditable) return { error: noEditable };
 
   const { data, error } = await supabase
     .from("lineas_orden")

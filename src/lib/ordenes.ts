@@ -54,12 +54,49 @@ export const esquemaCrearOrden = z.object({
   iva_porcentaje: ivaPorcentaje,
 });
 
-/** Edición de descripción e IVA de una orden. */
+/**
+ * Edición de descripción e IVA de una orden. `version` es el `updated_at` que veía el usuario, tal
+ * cual lo devuelve PostgREST: convertirlo a `Date` perdería los microsegundos.
+ */
 export const esquemaActualizarOrden = z.object({
   id: z.uuid({ error: "Identificador no válido." }),
+  version: z.iso.datetime({ offset: true, error: "Versión no válida." }),
   descripcion: descripcionOrden,
   iva_porcentaje: ivaPorcentaje,
 });
+
+/** Versión de la orden en la que se basa lo que muestra el formulario de edición. */
+export type VersionVista = {
+  version: string | undefined;
+  /** Descripción e IVA de esa versión, o null si la página aún no los ha enviado. */
+  contenido: string | null;
+  /** Tras un conflicto, la versión ya no cambia hasta recargar. */
+  bloqueada: boolean;
+};
+
+/**
+ * Versión que debe enviar el formulario cuando llegan datos nuevos (de la página o de la acción).
+ *
+ * La versión de la página solo se adopta si la descripción y el IVA no han cambiado (p. ej. al
+ * avanzar el estado). Si han cambiado en otra pestaña, se conserva la anterior para que guardar dé
+ * conflicto: el formulario puede seguir mostrando lo que el usuario había escrito.
+ */
+export function siguienteVersionVista(
+  vista: VersionVista,
+  pagina: { version: string | undefined; contenido: string },
+  resultado: { version?: string; conflicto?: boolean },
+): VersionVista {
+  if (vista.bloqueada) return vista;
+  if (resultado.conflicto) return { ...vista, bloqueada: true };
+  // Guardado correcto: la versión la da la acción; su contenido llegará con la página.
+  const base = resultado.version
+    ? { version: resultado.version, contenido: null, bloqueada: false }
+    : vista;
+  if (pagina.version === base.version || pagina.contenido === base.contenido) {
+    return { ...base, ...pagina };
+  }
+  return base;
+}
 
 const MENSAJE_CANTIDAD = "Cantidad no válida: usa un número con hasta 2 decimales (p. ej. 1,5).";
 const MENSAJE_PRECIO = "Precio no válido: usa euros con hasta 2 decimales (p. ej. 45,90).";

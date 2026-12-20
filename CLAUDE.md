@@ -52,4 +52,4 @@ Nada está terminado sin `npm run check` en verde y veredicto APROBADO.
 
 Detalle de las fases 9–12 en docs/plan-fases-9-12.md. No se empiezan hasta tener la fase 8 desplegada.
 
-Estado actual: Fase 4 terminada (órdenes con estados, líneas, IVA y total; CI en verde y pruebas manuales en `docs/pruebas-manuales.md`). Antes de la Fase 5: corregir la actualización perdida al editar una orden (`docs/problemas.md`). Nota: `next dev` usa `.next-dev` y `next build` usa `.next`.
+Estado actual: Fase 4 terminada (órdenes con estados, líneas, IVA y total; CI en verde y pruebas manuales en `docs/pruebas-manuales.md`). Pendiente de repetir a mano la prueba 11 (IVA con dos pestañas). Siguiente: Fase 5, sin empezar. Nota: `next dev` usa `.next-dev` y `next build` usa `.next`.

@@ -10,6 +10,10 @@ export type EstadoFormulario = {
   errores?: Record<string, string>;
   /** Valores enviados, para no perderlos al volver a pintar el formulario tras un error. */
   valores?: Record<string, string>;
+  /** Versión de la fila tras guardarla, para poder volver a guardar sin recargar. */
+  version?: string;
+  /** La fila cambió desde que el usuario la vio: hay que recargar para volver a guardar. */
+  conflicto?: boolean;
 };
 
 export const ESTADO_FORMULARIO_INICIAL: EstadoFormulario = {};

@@ -8,6 +8,7 @@ import {
   estadoDesdeParametro,
   hrefListadoOrdenes,
   patronesBusquedaOrden,
+  siguienteVersionVista,
 } from "./ordenes";
 
 const ID = "3f1c2a4e-8b7d-4c3a-9f2e-1a2b3c4d5e6f";
@@ -75,16 +76,77 @@ describe("esquemaCrearOrden", () => {
 });
 
 describe("esquemaActualizarOrden", () => {
-  it("valida id, descripción e IVA", () => {
-    const r = esquemaActualizarOrden.safeParse({ id: ID, descripcion: "Frenos", iva_porcentaje: "10" });
-    expect(r.success && r.data).toEqual({ id: ID, descripcion: "Frenos", iva_porcentaje: 10 });
+  const version = "2026-12-20T10:00:00.123456+00:00";
+
+  it("valida id, descripción e IVA, y conserva la versión tal cual", () => {
+    const r = esquemaActualizarOrden.safeParse({
+      id: ID,
+      version,
+      descripcion: "Frenos",
+      iva_porcentaje: "10",
+    });
+    expect(r.success && r.data).toEqual({
+      id: ID,
+      version,
+      descripcion: "Frenos",
+      iva_porcentaje: 10,
+    });
   });
+
+  it.each([null, "", "ayer", "2026-12-20", "2026-12-20T10:00:00.123456"])(
+    "rechaza la versión %j",
+    (mala) => {
+      const e = erroresDe(
+        esquemaActualizarOrden.safeParse({
+          id: ID,
+          version: mala,
+          descripcion: "",
+          iva_porcentaje: "21",
+        }),
+      );
+      expect(e.version).toBe("Versión no válida.");
+    },
+  );
 
   it("rechaza un id no válido", () => {
     const e = erroresDe(
-      esquemaActualizarOrden.safeParse({ id: "1", descripcion: "", iva_porcentaje: "21" }),
+      esquemaActualizarOrden.safeParse({ id: "1", version, descripcion: "", iva_porcentaje: "21" }),
     );
     expect(e.id).toBeDefined();
+  });
+});
+
+describe("siguienteVersionVista", () => {
+  const vista = { version: "v1", contenido: "A", bloqueada: false };
+
+  it("adopta la versión de la página si el contenido no ha cambiado", () => {
+    expect(siguienteVersionVista(vista, { version: "v2", contenido: "A" }, {}).version).toBe("v2");
+  });
+
+  it("conserva la anterior si el contenido ha cambiado", () => {
+    expect(siguienteVersionVista(vista, { version: "v2", contenido: "B" }, {})).toEqual(vista);
+  });
+
+  it("tras guardar usa la versión de la acción, llegue antes o después que la página", () => {
+    const guardado = { version: "v2" };
+    const accionAntes = siguienteVersionVista(vista, { version: "v1", contenido: "A" }, guardado);
+    expect(accionAntes).toEqual({ version: "v2", contenido: null, bloqueada: false });
+    const final = { version: "v2", contenido: "B", bloqueada: false };
+    const pagina = { version: "v2", contenido: "B" };
+    expect(siguienteVersionVista(accionAntes, pagina, {})).toEqual(final);
+    expect(siguienteVersionVista(vista, pagina, guardado)).toEqual(final);
+  });
+
+  it("tras guardar no adopta una versión posterior con contenido desconocido", () => {
+    const r = siguienteVersionVista(vista, { version: "v3", contenido: "C" }, { version: "v2" });
+    expect(r.version).toBe("v2");
+  });
+
+  it("tras un conflicto no vuelve a cambiar", () => {
+    const pagina = { version: "v2", contenido: "A" };
+    const bloqueada = siguienteVersionVista(vista, pagina, { conflicto: true });
+    expect(bloqueada).toEqual({ ...vista, bloqueada: true });
+    expect(siguienteVersionVista(bloqueada, pagina, {})).toEqual(bloqueada);
   });
 });
 

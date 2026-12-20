@@ -100,7 +100,7 @@ export default async function PaginaOrden({ params }: { params: Promise<{ id: st
     supabase
       .from("ordenes")
       .select(
-        "id, estado, descripcion, iva_porcentaje, fecha_entrada, fecha_entrega, vehiculos(id, matricula, marca, modelo, clientes(id, nombre))",
+        "id, estado, descripcion, iva_porcentaje, fecha_entrada, fecha_entrega, updated_at, vehiculos(id, matricula, marca, modelo, clientes(id, nombre))",
       )
       .eq("id", id)
       .maybeSingle(),
@@ -230,6 +230,7 @@ export default async function PaginaOrden({ params }: { params: Promise<{ id: st
             <FormularioOrden
               accion={actualizarOrden}
               id={orden.id}
+              version={orden.updated_at}
               valoresIniciales={{
                 vehiculo_id: "",
                 descripcion: orden.descripcion ?? "",
