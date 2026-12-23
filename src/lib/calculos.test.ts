@@ -5,6 +5,7 @@ import {
   eurosACentimos,
   importeLinea,
   importeLineaSeguro,
+  sumarCentimos,
   totalesOrden,
   totalesOrdenSeguros,
   type LineaCalculo,
@@ -248,5 +249,21 @@ describe("importeLineaSeguro", () => {
     expect(importeLineaSeguro(1.5, 3333)).toBe(5000);
     expect(importeLineaSeguro(-1, 100)).toBeNull();
     expect(importeLineaSeguro(99999999.99, 2147483647)).toBeNull();
+  });
+});
+
+describe("sumarCentimos", () => {
+  it("suma importes en céntimos enteros sin errores de coma flotante", () => {
+    expect(sumarCentimos([])).toBe(0);
+    expect(sumarCentimos([10, 20])).toBe(30);
+    expect(sumarCentimos([1, 2, 7])).toBe(10);
+    expect(sumarCentimos([Number.MAX_SAFE_INTEGER - 1, 1])).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
+  it("lanza RangeError con importes no válidos o si la suma no cabe", () => {
+    expect(() => sumarCentimos([1.5])).toThrow(RangeError);
+    expect(() => sumarCentimos([-1])).toThrow(RangeError);
+    expect(() => sumarCentimos([Number.NaN])).toThrow(RangeError);
+    expect(() => sumarCentimos([Number.MAX_SAFE_INTEGER, 1])).toThrow(RangeError);
   });
 });

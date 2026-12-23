@@ -1,6 +1,6 @@
 # Arquitectura
 
-Describe lo que existe hoy en el código (fases 0–4). Lo que aún no está hecho se indica al final.
+Describe lo que existe hoy en el código (fases 0–4 y el historial de la fase 5). Lo que aún no está hecho se indica al final.
 
 ## Visión general
 
@@ -26,7 +26,7 @@ flowchart LR
 |---|---|
 | `src/app/(auth)/login` | Inicio de sesión y registro |
 | `src/app/auth/confirm` | Route handler que confirma el email del registro |
-| `src/app/(app)` | Zona con sesión: `clientes`, `vehiculos`, `ordenes`, `panel` e `historial` (estas dos, provisionales) |
+| `src/app/(app)` | Zona con sesión: `clientes`, `vehiculos`, `ordenes`, `historial` y `panel` (este último, provisional) |
 | `src/components` | Componentes compartidos (`ListaResponsive`, `Buscador`, `BotonEliminar`…) |
 | `src/lib` | Lógica sin interfaz, con sus tests al lado |
 | `src/lib/supabase` | Clientes de servidor y navegador, configuración y tipos |
@@ -119,11 +119,24 @@ erDiagram
 | `calculos.ts` | Importes, IVA y totales en céntimos |
 | `estados.ts` | Estados de la orden y sus transiciones |
 | `matricula.ts` | Normalizar y validar matrículas |
+| `historial.ts` | Búsqueda por matrícula, orden de las órdenes y total de las entregadas |
 | `ordenes.ts`, `clientes.ts`, `vehiculos.ts`, `auth.ts` | Esquemas de validación y utilidades de cada parte |
 | `formularios.ts` | Tipos y conversiones comunes de formularios |
 | `busqueda.ts` | Escapado de búsquedas y traducción de errores de base de datos |
 | `formato.ts` | Euros, cantidades y fechas en español |
 | `rutas.ts`, `navegacion.ts`, `confirmacion.ts` | Rutas públicas, menú y confirmación de email |
+
+## Historial por matrícula
+
+`/historial?matricula=…` es un Server Component con un formulario GET (`Buscador` con `parametro="matricula"`), así que funciona sin JavaScript.
+
+1. `interpretarBusquedaMatricula` (`src/lib/historial.ts`) normaliza la entrada con `normalizarMatricula`: `1234 bcd` y `1234-BCD` buscan `1234BCD`. Si está vacía muestra una ayuda; si no es válida, un error, y no consulta.
+2. Una sola consulta pide el vehículo por matrícula exacta (`eq`), con su cliente y todas sus órdenes y líneas embebidas. La RLS limita el resultado a los datos del usuario; la matrícula es única por usuario.
+3. `ordenarHistorial` ordena las órdenes de la más reciente a la más antigua (fecha de entrada y, a igualdad, de creación). El total de cada una sale de `totalesOrdenSeguros`.
+4. `totalEntregadas` suma con `sumarCentimos` (`calculos.ts`, BigInt) los totales con IVA de las órdenes entregadas. Si alguna tiene datos no válidos no se suma y se avisa.
+5. Si la consulta falla se muestra un mensaje genérico en la página, sin detalles de la base de datos.
+
+La ficha del vehículo enlaza a su historial con «Ver historial» (`hrefHistorial`).
 
 ## Calidad
 
@@ -133,6 +146,6 @@ erDiagram
 
 ## Aún no existe
 
-- Historial por matrícula y panel: sus páginas solo muestran un texto provisional (fase 5).
+- Panel: su página solo muestra un texto provisional (fase 5).
 - PDF, borrador con IA y despliegue en Vercel (fases 6–8).
 - Rutas públicas para clientes, emails y búsqueda de casos parecidos: [`plan-fases-9-12.md`](plan-fases-9-12.md).

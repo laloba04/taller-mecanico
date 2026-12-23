@@ -6,6 +6,7 @@ Fallos que Testing detectó en las entregas de Develop y cómo se corrigieron.
 |---|---|---|---|---|
 | 2026-11-25 | 3 | D14 | En el listado de clientes, el enlace `tel:` del teléfono no tenía clase y le faltaba `min-h-11` (`clientes/page.tsx`). | Se le aplicó `claseEnlace` (`inline-flex min-h-11 …`), igual que al resto de enlaces del listado. |
 | 2026-11-25 | 3 | D12 / D03 | `filtroVehiculos` (búsqueda por matrícula normalizada) vivía dentro de `vehiculos/page.tsx` sin tests: quitar la normalización no habría hecho fallar ningún test. | Se movió a `src/lib/vehiculos.ts` con 5 tests (p. ej. `"1234 bcd"` → `matricula.ilike."%1234BCD%"`, vacíos → null, escapado de `,()"` y `%_`). |
+| 2026-12-23 | 5 | D14 | En el historial, el aviso de matrícula no válida mostraba el texto buscado sin cortar: con unos 40 caracteres seguidos sin espacios había scroll horizontal a 390 px (`historial/page.tsx`). Aprobado como recomendación. | `[overflow-wrap:anywhere]` en `claseAviso` y test que lo comprueba. También un test de que la ficha del vehículo enlaza a su historial. |
 
 ## Detectados en la prueba manual
 

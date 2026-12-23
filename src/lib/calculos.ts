@@ -201,3 +201,14 @@ export function importeLineaSeguro(cantidad: number | string, precioCentimos: nu
     throw error;
   }
 }
+
+/**
+ * Suma importes en céntimos enteros (p. ej. los totales de varias órdenes).
+ * Lanza RangeError si algún importe no es un entero no negativo o si la suma
+ * no cabe en un entero seguro.
+ */
+export function sumarCentimos(importes: readonly number[]): number {
+  let suma = CERO;
+  for (const importe of importes) suma += comprobarCentimos(importe);
+  return aEnteroSeguro(suma);
+}

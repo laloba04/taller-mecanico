@@ -6,6 +6,7 @@ import { Dato } from "@/components/Dato";
 import { claseBotonPrimario, claseBotonSecundario, claseEnlace } from "@/components/estilos";
 import { ListaResponsive } from "@/components/ListaResponsive";
 import { esIdValido } from "@/lib/formularios";
+import { hrefHistorial } from "@/lib/historial";
 import { formatearMatricula } from "@/lib/matricula";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import {
@@ -82,6 +83,9 @@ export default async function PaginaVehiculo({ params }: { params: Promise<{ id:
       <div className="flex flex-col gap-2 sm:flex-row">
         <Link href={`/vehiculos/${vehiculo.id}/editar`} className={claseBotonSecundario}>
           Editar vehículo
+        </Link>
+        <Link href={hrefHistorial(vehiculo.matricula)} className={claseBotonSecundario}>
+          Ver historial
         </Link>
       </div>
 

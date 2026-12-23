@@ -2,8 +2,10 @@ import Link from "next/link";
 import { claseBotonPrimario, claseBotonSecundario, claseCampo } from "./estilos";
 
 type Props = {
-  /** Ruta a la que se envía la búsqueda (GET con `?q=`). */
+  /** Ruta a la que se envía la búsqueda (GET con `?q=` o el `parametro` indicado). */
   ruta: string;
+  /** Nombre del parámetro de búsqueda; por defecto `q`. */
+  parametro?: string;
   valor: string;
   etiqueta: string;
   placeholder?: string;
@@ -12,7 +14,15 @@ type Props = {
 };
 
 /** Formulario de búsqueda por GET; funciona sin JavaScript. */
-export function Buscador({ ruta, valor, etiqueta, placeholder, ocultos = {} }: Props) {
+export function Buscador({
+  ruta,
+  parametro = "q",
+  valor,
+  etiqueta,
+  placeholder,
+  ocultos = {},
+}: Props) {
+  const idCampo = `buscador-${parametro}`;
   const parametrosOcultos = new URLSearchParams(ocultos).toString();
   const rutaLimpiar = parametrosOcultos ? `${ruta}?${parametrosOcultos}` : ruta;
   return (
@@ -20,13 +30,13 @@ export function Buscador({ ruta, valor, etiqueta, placeholder, ocultos = {} }: P
       {Object.entries(ocultos).map(([nombre, valorOculto]) => (
         <input key={nombre} type="hidden" name={nombre} value={valorOculto} />
       ))}
-      <label htmlFor="buscador-q" className="sr-only">
+      <label htmlFor={idCampo} className="sr-only">
         {etiqueta}
       </label>
       <input
-        id="buscador-q"
+        id={idCampo}
         type="search"
-        name="q"
+        name={parametro}
         defaultValue={valor}
         placeholder={placeholder ?? etiqueta}
         maxLength={100}

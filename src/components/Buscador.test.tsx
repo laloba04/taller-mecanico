@@ -26,4 +26,12 @@ describe("Buscador", () => {
       "/ordenes?estado=listo",
     );
   });
+
+  it("usa el nombre de parámetro indicado", () => {
+    render(
+      <Buscador ruta="/historial" parametro="matricula" valor="1234BCD" etiqueta="Matrícula" />,
+    );
+    expect(screen.getByLabelText("Matrícula").getAttribute("name")).toBe("matricula");
+    expect(screen.getByRole("link", { name: "Limpiar" }).getAttribute("href")).toBe("/historial");
+  });
 });

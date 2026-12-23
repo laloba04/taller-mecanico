@@ -17,6 +17,8 @@ export type FilaResumenOrden = {
   fecha_entrada: string;
   iva_porcentaje: number;
   lineas_orden: LineaCalculo[];
+  descripcion?: string | null;
+  fecha_entrega?: string | null;
   vehiculos?: {
     id: string;
     matricula: string;
@@ -46,6 +48,16 @@ const columnaTotal: ColumnaLista<FilaResumenOrden> = {
       <span className="font-medium tabular-nums">{totales ? formatEuro(totales.total) : "—"}</span>
     );
   },
+};
+
+const columnaEntrega: ColumnaLista<FilaResumenOrden> = {
+  titulo: "Entrega",
+  celda: (o) => formatFecha(o.fecha_entrega),
+};
+
+const columnaDescripcion: ColumnaLista<FilaResumenOrden> = {
+  titulo: "Descripción",
+  celda: (o) => <span className="line-clamp-3 break-words md:max-w-xs">{o.descripcion?.trim() || "—"}</span>,
 };
 
 const columnaMatricula: ColumnaLista<FilaResumenOrden> = {
@@ -85,5 +97,14 @@ export const COLUMNAS_LISTADO_ORDENES: ColumnaLista<FilaResumenOrden>[] = [
 export const COLUMNAS_ORDENES_VEHICULO: ColumnaLista<FilaResumenOrden>[] = [
   columnaEntrada,
   columnaEstado,
+  columnaTotal,
+];
+
+/** Historial por matrícula: entrada, entrega, estado, descripción y total. */
+export const COLUMNAS_HISTORIAL: ColumnaLista<FilaResumenOrden>[] = [
+  columnaEntrada,
+  columnaEntrega,
+  columnaEstado,
+  columnaDescripcion,
   columnaTotal,
 ];
