@@ -47,9 +47,10 @@ Hechas en Chrome contra la base de datos real el 2026-12-23, con las dos órdene
 | 6 | Historial con `abc` y con `0000 xyz` | Aviso de matrícula no válida; "No hay ningún vehículo con la matrícula 0000XYZ." | Correcto (2026-12-23) |
 | 7 | "Ver historial" en la ficha del vehículo | Lleva a `/historial?matricula=1234BCD` | Correcto (2026-12-23) |
 | 8 | Panel e historial a 390 px, también con 80 caracteres seguidos en `?matricula=` | Sin scroll horizontal; el aviso parte el texto | Correcto (2026-12-23) |
-| 9 | Dos pestañas con una orden no entregada: guardar un IVA en B; en A, sin recargar, elegir otro y guardar; después añadir una línea en A | Aviso "La orden ha cambiado; recarga la página." y el desplegable de A muestra el mismo IVA que los totales, no el que se intentó guardar; tras añadir la línea, los dos muestran el de B y guardar sigue dando el aviso hasta recargar | Pendiente de repetir a mano tras la corrección del 2026-12-23 |
+| 9 | Dos pestañas con una orden no entregada: guardar un IVA en B; en A, sin recargar, elegir otro y guardar; después añadir una línea en A | Aviso "La orden ha cambiado; recarga la página." y el desplegable de A muestra el mismo IVA que los totales, no el que se intentó guardar; tras añadir la línea, los dos muestran el de B y guardar sigue dando el aviso hasta recargar | Correcto (2026-12-23), tras la corrección `938ce04`: A mostró el 10 % de sus totales (no el 4 %); tras añadir la línea, 21 % en ambos y 133,10 €; reintentar dio el aviso; recargada, A guardó el 10 % |
 
 ### Notas
 - **Ventana de 390 px:** como en la Fase 4, con iframes de 390 × 844 dentro de la pestaña, midiendo `scrollWidth` igual a `clientWidth`.
 - **Detalle visual sin corregir:** en las tablas de escritorio, las celdas con enlace (fecha, matrícula, cliente) quedan unos píxeles más bajas que las de texto. No afecta al uso.
+- **Prueba 9:** con una orden nueva de `1234BCD` (pieza de 100 € al 10 %), que después se entregó para no dejar ninguna abierta: el panel quedó en 0 abiertas y 380,98 € facturados.
 - **Capturas:** fuera del repositorio, en `D:\taller-mecanico-capturas\fase-5\`.
