@@ -34,6 +34,13 @@ Problemas que constan en el historial de git o en el código. Los fallos que Tes
 - **Solución:** control de concurrencia optimista. El formulario envía el `updated_at` que vio y el `update` solo se aplica si coincide. Si no, sale "La orden ha cambiado; recarga la página." y no se guarda nada.
 - **Tests:** `actualizarOrden.test.tsx`, `FormularioOrden.test.tsx` y `ordenes.test.ts`.
 
+## Investigados sin fallo confirmado
+
+### Orden entregada con un IVA del 4 %
+- **Qué pasó:** la orden de prueba de `1234BCD` se entregó el 2026-12-23 con IVA del 4 %. Al final de la repetición manual de la prueba de dos pestañas (2026-12-20) estaba al 21 %, y el 4 % era justo el valor que la pestaña vieja no debía poder guardar.
+- **Qué se comprobó:** la base de datos no guarda historial de cambios y los registros de Supabase solo llegan hasta el 2026-12-22 a las 13:55, así que no queda rastro de cuándo ni desde dónde se guardó. Las pruebas de la Fase 5 no cambiaron el IVA. Se intentó reproducir con dos pestañas (recargar solo una, avanzar el estado, añadir y borrar líneas, volver con "Atrás"): en todos los casos la base de datos rechazó el guardado de la pestaña vieja.
+- **Conclusión:** se da por guardado desde una pestaña con la versión al día, no por un fallo del control de versiones. **No se pudo confirmar por falta de historial.** El registro de cambios de las órdenes queda en el plan (12.4).
+
 ## Limitaciones actuales
 
 - **Confirmación de email:** con el enlace por defecto (`code`), la sesión solo se abre sola en el navegador donde se hizo el registro.

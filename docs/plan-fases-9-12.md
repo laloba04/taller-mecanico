@@ -220,6 +220,7 @@ Variables nuevas (en `.env.example` y en Vercel, nunca en el chat): `RESEND_API_
 - Test que comprueba que todas las cabeceras están en las respuestas.
 - **Server Actions**: revisar una a una que validan con Zod y que no confían en ningún dato del cliente (ids, estado, `user_id`). Ahora mismo la propiedad del dato la garantiza el RLS. Decidir si se añade además una comprobación explícita de usuario (por ejemplo, un helper `requerirUsuario()`) y apuntar la decisión en `decisiones.md`.
 - **RLS y advisors**: revisar las políticas de todas las tablas, incluidas las de las fases 9–11 (que los `update` tengan `using` y `with check`, que las funciones `security definer` tengan `search_path` vacío). Pasar los advisors de seguridad de Supabase y corregir o justificar cada aviso.
+- **Registro de cambios de las órdenes** (auditoría): tabla `auditoria_ordenes` y trigger `after insert or update or delete` en `ordenes` y `lineas_orden` que guarda quién (`auth.uid()`), cuándo, la operación y el valor anterior y el nuevo de cada campo cambiado. La función del trigger es `security definer` con `search_path` vacío. RLS: el usuario solo puede **leer** sus filas; nadie puede insertar, editar ni borrar desde la API (sin políticas de escritura y `revoke` a `anon` y `authenticated`). Mostrarlo en la ficha de la orden como "Historial de cambios". Motivo: en la fase 5 una orden se entregó con un IVA que no se pudo explicar porque no quedaba historial (ver `problemas.md`).
 
 ### 12.5 Atacar mi propia app
 - Carpeta `scripts/ataque/` (Node + TypeScript). Lee la URL y la anon key del entorno, nunca las lleva escritas en el código. Usa dos usuarios de prueba, A y B.
@@ -231,6 +232,7 @@ Variables nuevas (en `.env.example` y en Vercel, nunca en el chat): `RESEND_API_
   - IDOR en `/seguimiento/[token]` y `/presupuesto/[token]`.
   - Inyección en el buscador: el `.or()` de PostgREST ya escapa la entrada (`src/lib/busqueda.ts`); intentar saltárselo.
   - XSS en formularios y buscador.
+  - Auditoría: intentar insertar, editar o borrar filas de `auditoria_ordenes` directamente y leer las de otro usuario; comprobar que un cambio hecho sin pasar por la app también queda registrado.
   - Trigger de órdenes entregadas: escribir directamente en la base de datos, sin pasar por la app (añadir, cambiar y borrar líneas, y cambiar IVA, descripción o estado), y comprobar que lo rechaza. Pendiente de la fase 4: sus pruebas manuales no llegan al trigger.
   - **Fuerza bruta en el login: solo en local**, comprobando la configuración de límites de Supabase Auth.
 - Cada fallo encontrado: se arregla y se añade un test que lo reproduce (pgTAP con dos usuarios para el RLS, Vitest para la app), para que no vuelva a aparecer.
@@ -244,7 +246,7 @@ Variables nuevas (en `.env.example` y en Vercel, nunca en el chat): `RESEND_API_
 ### 12.7 Documentación
 - **`SECURITY.md`** (convención de GitHub, aparece en la pestaña Security): cómo reportar una vulnerabilidad y enlace a `docs/seguridad.md`.
 - **`docs/seguridad.md`**:
-  - Modelo de amenazas STRIDE sencillo.
+  - Modelo de amenazas STRIDE sencillo. En la **R** (repudio), el registro de cambios de las órdenes de la 12.4: quién cambió qué y cuándo, sin que el usuario pueda alterarlo.
   - Tabla del pipeline: herramienta → qué revisa → cuándo se ejecuta → qué hace fallar el CI.
   - Cada hallazgo con CWE/OWASP, gravedad (vector CVSS v3.1), evidencia, solución y test de regresión.
   - Falsos positivos, explicando por qué lo son.
