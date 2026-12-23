@@ -3,7 +3,7 @@ import { inflateSync } from "node:zlib";
 import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { totalesOrden } from "@/lib/calculos";
-import { AVISO_SIN_VALIDEZ_FISCAL, type OrdenDocumento } from "@/lib/documentos";
+import { AVISO_SIN_VALIDEZ_FISCAL, documentoDisponible, type OrdenDocumento } from "@/lib/documentos";
 import { formatEuro } from "@/lib/formato";
 import type { Database } from "@/lib/supabase/tipos";
 import { GET } from "./route";
@@ -276,6 +276,37 @@ describe("GET /api/ordenes/[id]/[tipo]", () => {
     expect(respuesta.status).toBe(422);
     expect(respuesta.headers.get("content-type")).toContain("text/plain");
     expect(await respuesta.text()).toMatch(/no son válidos/);
+  });
+
+  it.each([null, "no-es-una-fecha"])(
+    "422 sin PDF al pedir la factura de una orden entregada con fecha de entrega %j",
+    async (fecha_entrega) => {
+      bd.ordenes = [fila({ estado: "entregado", fecha_entrega })];
+      // La ficha usa la misma condición: no muestra el botón de factura.
+      expect(documentoDisponible(bd.ordenes[0], new Date())).toBeNull();
+      const respuesta = await pedir(ID, "factura");
+      expect(respuesta.status).toBe(422);
+      expect(await respuesta.text()).toMatch(/no son válidos/);
+    },
+  );
+
+  it.each([
+    { caso: "409", orden: fila(), tipo: "factura", estado: 409 },
+    { caso: "422", orden: fila({ iva_porcentaje: 7.5 }), tipo: "presupuesto", estado: 422 },
+    {
+      caso: "422 sin fecha de entrega",
+      orden: fila({ estado: "entregado", fecha_entrega: null }),
+      tipo: "factura",
+      estado: 422,
+    },
+  ])("el error $caso se ve como texto en el navegador y no se guarda como archivo", async (c) => {
+    bd.ordenes = [c.orden];
+    const respuesta = await pedir(ID, c.tipo);
+    expect(respuesta.status).toBe(c.estado);
+    expect(respuesta.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(respuesta.headers.get("content-disposition")).toBeNull();
+    esperarCabecerasPrivadas(respuesta);
+    expect(await respuesta.text()).toMatch(/^(La|No se puede) .*\.$/u);
   });
 
   it("500 con un mensaje genérico si falla la consulta, sin detalles de la BD", async () => {

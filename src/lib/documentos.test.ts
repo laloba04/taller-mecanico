@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { importeLinea, totalesOrden } from "./calculos";
 import {
   AVISO_SIN_VALIDEZ_FISCAL,
+  documentoDisponible,
   esquemaPeticionDocumento,
   fechaArchivo,
   nombreArchivo,
@@ -285,5 +286,63 @@ describe("prepararDocumento", () => {
   it("no genera la factura si la orden entregada no tiene una fecha de entrega válida", () => {
     const r = prepararDocumento(orden({ estado: "entregado", fecha_entrega: null }), "factura", AHORA);
     expect(r).toMatchObject({ ok: false, error: "datos_no_validos" });
+  });
+});
+
+describe("documentoDisponible", () => {
+  it("presupuesto para una orden no entregada con importes válidos", () => {
+    for (const estado of ["recibido", "en_reparacion", "listo"] as const) {
+      expect(documentoDisponible(orden({ estado }), AHORA)).toBe("presupuesto");
+    }
+    expect(documentoDisponible(orden({ lineas_orden: [] }), AHORA)).toBe("presupuesto");
+  });
+
+  it("factura para una orden entregada con fecha de entrega válida", () => {
+    expect(documentoDisponible(orden(ENTREGADA), AHORA)).toBe("factura");
+  });
+
+  it.each([null, "", "no-es-una-fecha", "2026-13-45T99:00:00Z"])(
+    "ninguno si la orden entregada tiene fecha de entrega %j",
+    (fecha_entrega) => {
+      expect(documentoDisponible(orden({ estado: "entregado", fecha_entrega }), AHORA)).toBeNull();
+    },
+  );
+
+  it("ninguno si los importes no se pueden calcular", () => {
+    expect(documentoDisponible(orden({ iva_porcentaje: 7.5 }), AHORA)).toBeNull();
+    expect(documentoDisponible(orden({ ...ENTREGADA, iva_porcentaje: 7.5 }), AHORA)).toBeNull();
+  });
+
+  it("ninguno si el estado no es válido", () => {
+    const estado = "desconocido" as OrdenDocumento["estado"];
+    expect(documentoDisponible(orden({ estado }), AHORA)).toBeNull();
+  });
+
+  it("coincide con prepararDocumento: disponible si y solo si genera el documento", () => {
+    const casos: Partial<OrdenDocumento>[] = [
+      {},
+      ENTREGADA,
+      { estado: "entregado", fecha_entrega: null },
+      { estado: "entregado", fecha_entrega: "no-es-una-fecha" },
+      { iva_porcentaje: 7.5 },
+      { ...ENTREGADA, iva_porcentaje: 7.5 },
+      {
+        lineas_orden: [
+          { tipo: "pieza", descripcion: "Rara", cantidad: Number.NaN, precio_unitario_centimos: 100 },
+        ],
+      },
+    ];
+    for (const caso of casos) {
+      const o = orden(caso);
+      const disponible = documentoDisponible(o, AHORA);
+      for (const tipo of ["presupuesto", "factura"] as const) {
+        const r = prepararDocumento(o, tipo, AHORA);
+        expect(r.ok).toBe(disponible === tipo);
+        if (!r.ok && tipoDocumentoPermitido(o.estado) === tipo) {
+          // Mismo caso en el que la ruta responde 422.
+          expect(r.error).toBe("datos_no_validos");
+        }
+      }
+    }
   });
 });

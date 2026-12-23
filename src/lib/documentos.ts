@@ -158,16 +158,29 @@ function datos(lista: readonly [string, string | null][]): Dato[] {
   return lista.flatMap(([etiqueta, valor]) => (valor === null ? [] : [{ etiqueta, valor }]));
 }
 
+/** Lo mínimo de una orden para saber si se puede generar su documento. */
+export type OrdenComprobable = Pick<OrdenDocumento, "estado" | "iva_porcentaje" | "fecha_entrega"> & {
+  lineas_orden: readonly Pick<
+    OrdenDocumento["lineas_orden"][number],
+    "tipo" | "cantidad" | "precio_unitario_centimos"
+  >[];
+};
+
+type Comprobacion =
+  | { ok: true; totales: TotalesOrden; importes: number[]; fechaDocumento: string }
+  | Extract<ResultadoDocumento, { ok: false }>;
+
 /**
- * Prepara el contenido del PDF. Devuelve un error (sin PDF) si el tipo no
- * corresponde al estado o si algún importe o fecha necesarios no son válidos.
- * `ahora` es la fecha de emisión del presupuesto.
+ * Única condición para generar el documento (la usan la ruta del PDF, vía
+ * `prepararDocumento`, y la ficha de la orden, vía `documentoDisponible`):
+ * estado válido, tipo acorde al estado, importes calculables con `calculos.ts`
+ * y fecha del documento válida (en la factura, la fecha de entrega).
  */
-export function prepararDocumento(
-  orden: OrdenDocumento,
+function comprobarDocumento(
+  orden: OrdenComprobable,
   tipo: TipoDocumento,
   ahora: Date,
-): ResultadoDocumento {
+): Comprobacion {
   if (!esEstado(orden.estado)) {
     return { ok: false, error: "datos_no_validos", mensaje: MENSAJE_DATOS };
   }
@@ -178,24 +191,58 @@ export function prepararDocumento(
   const totales = totalesOrdenSeguros(orden.lineas_orden, orden.iva_porcentaje);
   if (!totales) return { ok: false, error: "datos_no_validos", mensaje: MENSAJE_DATOS };
 
-  const filas: FilaDocumento[] = [];
+  const importes: number[] = [];
   for (const linea of orden.lineas_orden) {
     const importe = importeLineaSeguro(linea.cantidad, linea.precio_unitario_centimos);
     if (importe === null) return { ok: false, error: "datos_no_validos", mensaje: MENSAJE_DATOS };
-    filas.push({
-      tipo: ETIQUETA_TIPO_LINEA[linea.tipo] ?? linea.tipo,
-      descripcion: linea.descripcion,
-      cantidad: formatCantidad(linea.cantidad),
-      precioUnitario: formatEuro(linea.precio_unitario_centimos),
-      importe: formatEuro(importe),
-    });
+    importes.push(importe);
   }
 
   const fechaDocumento =
-    tipo === "factura" ? (orden.fecha_entrega ? fechaArchivo(orden.fecha_entrega) : null) : fechaArchivo(ahora);
+    tipo === "factura"
+      ? orden.fecha_entrega
+        ? fechaArchivo(orden.fecha_entrega)
+        : null
+      : fechaArchivo(ahora);
   if (fechaDocumento === null) {
     return { ok: false, error: "datos_no_validos", mensaje: MENSAJE_DATOS };
   }
+
+  return { ok: true, totales, importes, fechaDocumento };
+}
+
+/**
+ * Documento que se puede descargar de la orden (presupuesto si no está
+ * entregada, factura si lo está), o null si la ruta respondería con error
+ * (p. ej. una orden entregada sin fecha de entrega válida → 422).
+ */
+export function documentoDisponible(orden: OrdenComprobable, ahora: Date): TipoDocumento | null {
+  if (!esEstado(orden.estado)) return null;
+  const tipo = tipoDocumentoPermitido(orden.estado);
+  return comprobarDocumento(orden, tipo, ahora).ok ? tipo : null;
+}
+
+/**
+ * Prepara el contenido del PDF. Devuelve un error (sin PDF) si el tipo no
+ * corresponde al estado o si algún importe o fecha necesarios no son válidos.
+ * `ahora` es la fecha de emisión del presupuesto.
+ */
+export function prepararDocumento(
+  orden: OrdenDocumento,
+  tipo: TipoDocumento,
+  ahora: Date,
+): ResultadoDocumento {
+  const comprobacion = comprobarDocumento(orden, tipo, ahora);
+  if (!comprobacion.ok) return comprobacion;
+  const { totales, importes, fechaDocumento } = comprobacion;
+
+  const filas: FilaDocumento[] = orden.lineas_orden.map((linea, i) => ({
+    tipo: ETIQUETA_TIPO_LINEA[linea.tipo] ?? linea.tipo,
+    descripcion: linea.descripcion,
+    cantidad: formatCantidad(linea.cantidad),
+    precioUnitario: formatEuro(linea.precio_unitario_centimos),
+    importe: formatEuro(importes[i]),
+  }));
 
   const fechas: Dato[] =
     tipo === "factura"

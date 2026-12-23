@@ -7,7 +7,7 @@ import { EtiquetaEstado } from "@/components/EtiquetaEstado";
 import { claseBotonSecundario, claseEnlace } from "@/components/estilos";
 import { ListaResponsive, type ColumnaLista } from "@/components/ListaResponsive";
 import { importeLineaSeguro, totalesOrdenSeguros } from "@/lib/calculos";
-import { rutaDocumento, tipoDocumentoPermitido } from "@/lib/documentos";
+import { documentoDisponible, rutaDocumento } from "@/lib/documentos";
 import { esEditable, siguienteEstado } from "@/lib/estados";
 import { formatCantidad, formatEuro, formatFecha } from "@/lib/formato";
 import { esIdValido } from "@/lib/formularios";
@@ -124,7 +124,8 @@ export default async function PaginaOrden({ params }: { params: Promise<{ id: st
   const totales = totalesOrdenSeguros(lineas, orden.iva_porcentaje);
   const vehiculo = orden.vehiculos;
   const matricula = vehiculo ? formatearMatricula(vehiculo.matricula) : "";
-  const tipoDocumento = tipoDocumentoPermitido(orden.estado);
+  // Misma condición que la ruta del PDF: si respondería con error, no hay botón.
+  const tipoDocumento = documentoDisponible({ ...orden, lineas_orden: lineas }, new Date());
 
   return (
     <section className="flex flex-col gap-6">
@@ -221,17 +222,25 @@ export default async function PaginaOrden({ params }: { params: Promise<{ id: st
             No se pudieron calcular los totales: revisa las líneas de la orden.
           </p>
         )}
-        {totales && (
+        {totales && tipoDocumento && (
           <div className="sm:max-w-md">
-            {/* Enlace normal (no <Link>): el PDF lo genera el servidor y se descarga. */}
+            {/*
+              Enlace normal (no <Link> ni `download`): el PDF lo genera el servidor
+              y se descarga por su Content-Disposition; si la ruta responde con
+              error, el navegador muestra el mensaje en vez de guardar un archivo.
+            */}
             <a
               href={rutaDocumento(orden.id, tipoDocumento)}
-              download
               className={`${claseBotonSecundario} w-full sm:w-auto`}
             >
               {tipoDocumento === "factura" ? "Descargar factura (PDF)" : "Descargar presupuesto (PDF)"}
             </a>
           </div>
+        )}
+        {totales && !tipoDocumento && orden.estado === "entregado" && (
+          <p role="status" className="text-sm text-slate-600">
+            No se puede generar la factura: la orden no tiene una fecha de entrega válida.
+          </p>
         )}
       </section>
 
