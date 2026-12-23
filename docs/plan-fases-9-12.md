@@ -52,6 +52,7 @@ Variables nuevas (en `.env.example` y en Vercel, nunca en el chat): `RESEND_API_
 
 ### 9.1 Migración `AAAAMMDDhhmmss_solicitudes.sql`
 - `perfiles_taller`: `user_id` (pk, default `auth.uid()`), `nombre_taller`, `slug_publico` (único, minúsculas y guiones), `email_contacto`. RLS por `user_id`.
+  - También los datos fiscales del taller para la factura: `nif` y `direccion`, y la **numeración correlativa de facturas** con su serie (`serie_factura` y el siguiente número). El número se asigna al entregar la orden, en la misma transacción, sin huecos ni repetidos, y se guarda en la orden. Con esto, el PDF de factura (fase 6) mostrará los datos del emisor y su número, y **se quitará el aviso "Documento sin validez fiscal"** (ver `problemas.md`).
 - `solicitudes`: `user_id`, `nombre`, `telefono`, `email`, `matricula` (normalizada), `marca`, `modelo`, `descripcion`, `resumen_ia`, `urgencia` (baja | media | alta), `tipo_averia`, `estado` (recibida | presupuestada | aceptada | rechazada), `token` (D20), `valido_hasta`, `orden_id` (nullable), `created_at`. RLS por `user_id`.
 - `lineas_presupuesto`: `solicitud_id` más las mismas columnas y tipos que `lineas_orden` (`tipo`, `descripcion`, `cantidad`, `precio_unitario_centimos`), para reutilizar `calculos.ts` y copiarlas tal cual al crear la orden. RLS a través de la solicitud.
 - Restricciones de longitud en SQL para todos los textos que llegan del formulario público.
