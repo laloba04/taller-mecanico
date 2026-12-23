@@ -4,9 +4,10 @@ import { notFound } from "next/navigation";
 import { BotonEliminar } from "@/components/BotonEliminar";
 import { Dato } from "@/components/Dato";
 import { EtiquetaEstado } from "@/components/EtiquetaEstado";
-import { claseEnlace } from "@/components/estilos";
+import { claseBotonSecundario, claseEnlace } from "@/components/estilos";
 import { ListaResponsive, type ColumnaLista } from "@/components/ListaResponsive";
 import { importeLineaSeguro, totalesOrdenSeguros } from "@/lib/calculos";
+import { rutaDocumento, tipoDocumentoPermitido } from "@/lib/documentos";
 import { esEditable, siguienteEstado } from "@/lib/estados";
 import { formatCantidad, formatEuro, formatFecha } from "@/lib/formato";
 import { esIdValido } from "@/lib/formularios";
@@ -123,6 +124,7 @@ export default async function PaginaOrden({ params }: { params: Promise<{ id: st
   const totales = totalesOrdenSeguros(lineas, orden.iva_porcentaje);
   const vehiculo = orden.vehiculos;
   const matricula = vehiculo ? formatearMatricula(vehiculo.matricula) : "";
+  const tipoDocumento = tipoDocumentoPermitido(orden.estado);
 
   return (
     <section className="flex flex-col gap-6">
@@ -218,6 +220,18 @@ export default async function PaginaOrden({ params }: { params: Promise<{ id: st
           <p role="alert" className="text-sm text-red-700">
             No se pudieron calcular los totales: revisa las líneas de la orden.
           </p>
+        )}
+        {totales && (
+          <div className="sm:max-w-md">
+            {/* Enlace normal (no <Link>): el PDF lo genera el servidor y se descarga. */}
+            <a
+              href={rutaDocumento(orden.id, tipoDocumento)}
+              download
+              className={`${claseBotonSecundario} w-full sm:w-auto`}
+            >
+              {tipoDocumento === "factura" ? "Descargar factura (PDF)" : "Descargar presupuesto (PDF)"}
+            </a>
+          </div>
         )}
       </section>
 

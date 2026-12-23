@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { middleware } from "./middleware";
+import { config, middleware } from "./middleware";
 
 const URL_SUPABASE = "https://abcdefghijklmnop.supabase.co";
 const CLAVE = "sb-abcdefghijklmnop-auth-token";
@@ -65,6 +65,20 @@ describe("middleware", () => {
     expect(destino.pathname).toBe("/login");
     expect(destino.searchParams.get("siguiente")).toBe("/clientes?q=1");
     expect(respuesta.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("sin sesión no deja descargar el PDF de una orden: redirige a /login", async () => {
+    const ruta = "/api/ordenes/3f1c2a4e-8b7d-4c3a-9f2e-1a2b3c4d5e6f/factura";
+    // El matcher no excluye la ruta del PDF, así que el middleware se ejecuta en ella.
+    const [patron] = config.matcher;
+    expect(new RegExp(`^${patron}$`).test(ruta)).toBe(true);
+
+    const respuesta = await middleware(peticion(ruta));
+
+    const destino = new URL(respuesta.headers.get("location") ?? "");
+    expect(respuesta.status).toBe(307);
+    expect(destino.pathname).toBe("/login");
+    expect(destino.searchParams.get("siguiente")).toBe(ruta);
   });
 
   it("sin sesión redirige / a /login sin ?siguiente", async () => {

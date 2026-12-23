@@ -39,6 +39,9 @@ describe("esRutaPublica", () => {
     "/autho/confirm",
     "/x/login",
     "/x/auth/confirm",
+    // PDF de presupuesto o factura: sin sesión el middleware redirige a /login.
+    "/api/ordenes/3f1c2a4e-8b7d-4c3a-9f2e-1a2b3c4d5e6f/presupuesto",
+    "/api/ordenes/3f1c2a4e-8b7d-4c3a-9f2e-1a2b3c4d5e6f/factura",
   ])("%s no es pública", (ruta) => {
     expect(esRutaPublica(ruta)).toBe(false);
   });

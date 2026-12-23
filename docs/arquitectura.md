@@ -1,10 +1,10 @@
 # Arquitectura
 
-Describe lo que existe hoy en el código (fases 0–5). Lo que aún no está hecho se indica al final.
+Describe lo que existe hoy en el código (fases 0–6). Lo que aún no está hecho se indica al final.
 
 ## Visión general
 
-Aplicación Next.js 15 (App Router) con Supabase como base de datos y autenticación. No hay una API propia: las páginas leen desde Server Components y las escrituras pasan por Server Actions.
+Aplicación Next.js 15 (App Router) con Supabase como base de datos y autenticación. Las páginas leen desde Server Components y las escrituras pasan por Server Actions. La única ruta de API es la que genera el PDF de una orden (`/api/ordenes/{id}/{tipo}`).
 
 ```mermaid
 flowchart LR
@@ -12,9 +12,11 @@ flowchart LR
   M --> P[Server Components<br/>lectura]
   M --> A[Server Actions<br/>validación con Zod]
   M --> C["/auth/confirm<br/>confirma el email"]
+  M --> R["/api/ordenes/{id}/{tipo}<br/>PDF (Route Handler)"]
   P --> S[src/lib/supabase/server.ts]
   A --> S
   C --> S
+  R --> S
   S --> DB[(Supabase<br/>Postgres con RLS y triggers)]
   S --> AU[Supabase Auth]
   M --> AU
@@ -26,6 +28,7 @@ flowchart LR
 |---|---|
 | `src/app/(auth)/login` | Inicio de sesión y registro |
 | `src/app/auth/confirm` | Route handler que confirma el email del registro |
+| `src/app/api/ordenes/[id]/[tipo]` | Route handler que genera el PDF de presupuesto o factura proforma |
 | `src/app/(app)` | Zona con sesión: `clientes`, `vehiculos`, `ordenes`, `historial` y `panel` |
 | `src/components` | Componentes compartidos (`ListaResponsive`, `Buscador`, `BotonEliminar`…) |
 | `src/lib` | Lógica sin interfaz, con sus tests al lado |
@@ -119,6 +122,7 @@ erDiagram
 | `calculos.ts` | Importes, IVA y totales en céntimos |
 | `estados.ts` | Estados de la orden y sus transiciones |
 | `matricula.ts` | Normalizar y validar matrículas |
+| `documentos.ts` | Contenido del PDF: tipo permitido según el estado, filas, desglose y nombre del archivo |
 | `historial.ts` | Búsqueda por matrícula, orden de las órdenes y total de las entregadas |
 | `panel.ts` | Límites del mes en hora de España, aviso del listado de listas y facturación del mes |
 | `ordenes.ts`, `clientes.ts`, `vehiculos.ts`, `auth.ts` | Esquemas de validación y utilidades de cada parte |
@@ -153,6 +157,19 @@ La ficha del vehículo enlaza a su historial con «Ver historial» (`hrefHistori
 5. Debajo, las órdenes listas con `ListaResponsive` (entrada con enlace a la orden, matrícula, cliente y total).
 6. Si alguna consulta falla se muestra un mensaje genérico, sin detalles de la base de datos.
 
+## PDF de presupuesto y factura
+
+`GET /api/ordenes/{id}/{tipo}` (`src/app/api/ordenes/[id]/[tipo]/route.ts`) devuelve el PDF de una orden. Se genera solo en el servidor (`runtime = "nodejs"`) con `@react-pdf/renderer`; el navegador no carga la librería. La ficha de la orden enlaza a «Descargar presupuesto (PDF)» o «Descargar factura (PDF)» según el estado.
+
+1. **Sesión:** la ruta no es pública. Sin sesión, el middleware redirige a `/login` como cualquier otra.
+2. **Validación:** `esquemaPeticionDocumento` (Zod) exige un uuid y `presupuesto` o `factura`. Si no, 400 sin consultar.
+3. **Solo órdenes del usuario:** una sola consulta con `crearClienteServidor` (sesión del usuario, sin service role) lee la orden con su vehículo, cliente y líneas (ordenadas como en la ficha). La RLS solo devuelve filas propias: si no hay fila, porque no existe o es de otro usuario, responde 404 «Orden no encontrada.» sin más detalle. Si la consulta falla, 500 con un mensaje genérico.
+4. **Tipo según el estado:** `prepararDocumento` (`src/lib/documentos.ts`) solo permite el presupuesto en órdenes no entregadas y la factura en las entregadas. Si no corresponde, 409 con un mensaje claro y sin PDF.
+5. **Importes:** salen de `totalesOrdenSeguros` e `importeLineaSeguro` (`calculos.ts`), las mismas funciones que la ficha, y se formatean con `formatEuro`. Si algún importe no se puede calcular (o la factura no tiene fecha de entrega válida), 422 y no se genera el PDF.
+6. **Contenido:** encabezado neutro «Taller mecánico», tipo y referencia (8 primeros caracteres del id), fechas (del presupuesto y de entrada; de entrada y de entrega en la factura), cliente (nombre, teléfono, email), vehículo (matrícula, marca y modelo, año, kilómetros), descripción, líneas y desglose (piezas, mano de obra, base imponible, IVA con su % y total). La factura sale como «Factura proforma» con el aviso «Documento sin validez fiscal» (`AVISO_SIN_VALIDEZ_FISCAL`), porque no hay datos fiscales ni numeración correlativa: ver [`problemas.md`](problemas.md).
+7. **Respuesta:** `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="factura-1234BCD-2026-12-23.pdf"` (fecha de entrega en la factura y de emisión en el presupuesto, en hora de España) y `Cache-Control: no-store, private`, porque son datos privados.
+8. **Fuente:** Helvetica, estándar de PDF (no se incrusta ni se descarga). Su codificación WinAnsi cubre acentos, ñ, ü, «», — y €. Sin corte de palabras con guion, para no partir emails ni modelos.
+
 ## Calidad
 
 - `npm run check` ejecuta lint, tipos, tests (Vitest) y build.
@@ -161,5 +178,5 @@ La ficha del vehículo enlaza a su historial con «Ver historial» (`hrefHistori
 
 ## Aún no existe
 
-- PDF, borrador con IA y despliegue en Vercel (fases 6–8).
+- Borrador con IA y despliegue en Vercel (fases 7–8).
 - Rutas públicas para clientes, emails y búsqueda de casos parecidos: [`plan-fases-9-12.md`](plan-fases-9-12.md).
