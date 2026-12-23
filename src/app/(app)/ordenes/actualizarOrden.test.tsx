@@ -212,14 +212,17 @@ describe("FormularioOrden con actualizarOrden", () => {
     expect(screen.getByRole("status").textContent).toBe("Cambios guardados.");
   });
 
-  it("tras un conflicto conserva lo escrito y reintentar sigue dando conflicto", async () => {
+  it("tras un conflicto conserva el texto, muestra el IVA de la página y reintentar sigue dando conflicto", async () => {
     render(formulario());
     cambiarEnOtraPestana({ iva_porcentaje: 4 });
     elegirIva("10");
     escribir("Mi texto");
     await guardarConConflicto();
+    // La página no se ha repintado: el IVA es el que pinta (el mismo que usan sus totales).
+    expect(iva().value).toBe("21");
+    elegirIva("10");
     await guardarConConflicto();
-    expect(iva().value).toBe("10");
+    expect(iva().value).toBe("21");
     expect(descripcion().value).toBe("Mi texto");
   });
 
@@ -232,8 +235,10 @@ describe("FormularioOrden con actualizarOrden", () => {
     elegirIva("10");
     await guardarConConflicto();
     rerender(formulario());
+    // El desplegable sigue a la orden real, pero la pestaña sigue bloqueada hasta recargar.
+    expect(iva().value).toBe(String(bd.filas[0].iva_porcentaje));
     await guardarConConflicto();
-    expect(iva().value).toBe("10");
+    expect(iva().value).toBe(String(bd.filas[0].iva_porcentaje));
   });
 
   it("guarda sin recargar después de avanzar el estado en la misma página", async () => {

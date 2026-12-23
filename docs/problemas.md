@@ -34,6 +34,12 @@ Problemas que constan en el historial de git o en el código. Los fallos que Tes
 - **Solución:** control de concurrencia optimista. El formulario envía el `updated_at` que vio y el `update` solo se aplica si coincide. Si no, sale "La orden ha cambiado; recarga la página." y no se guarda nada.
 - **Tests:** `actualizarOrden.test.tsx`, `FormularioOrden.test.tsx` y `ordenes.test.ts`.
 
+### Tras un conflicto, el desplegable del IVA no coincidía con los totales
+- **Qué pasaba:** al guardar desde una pestaña desactualizada salía "La orden ha cambiado; recarga la página.", pero el desplegable seguía mostrando el IVA que se había intentado guardar (p. ej. 4 %) mientras los totales usaban el real (21 %). No se guardaba nada, pero confundía.
+- **Causa:** el formulario mezclaba con los valores de la página lo enviado en el intento rechazado (`estado.valores`), también el IVA.
+- **Solución:** tras un conflicto, el IVA sale siempre de la página, también si después se repinta (añadir o borrar una línea, avanzar el estado). La descripción escrita se conserva y la pestaña sigue bloqueada hasta recargar.
+- **Tests:** `FormularioOrden.test.tsx` y `actualizarOrden.test.tsx`.
+
 ## Investigados sin fallo confirmado
 
 ### Orden entregada con un IVA del 4 %

@@ -108,6 +108,51 @@ describe("FormularioOrden (edición)", () => {
   });
 });
 
+describe("FormularioOrden (conflicto de versión)", () => {
+  const CONFLICTO = "La orden ha cambiado; recarga la página.";
+
+  /** La acción responde siempre como `actualizarOrden` ante una versión antigua. */
+  function montar(iva: string) {
+    const accion = vi.fn(
+      async (_previo: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> => ({
+        error: CONFLICTO,
+        conflicto: true,
+        valores: valoresFormulario(formData, CAMPOS_EDITAR_ORDEN),
+      }),
+    );
+    const formulario = (ivaPagina: string) => (
+      <FormularioOrden
+        accion={accion}
+        id="orden-1"
+        version="2026-12-20T10:00:00.123456+00:00"
+        valoresIniciales={{ vehiculo_id: "", descripcion: "Frenos", iva_porcentaje: ivaPagina }}
+        textoBoton="Guardar cambios"
+      />
+    );
+    const { rerender } = render(formulario(iva));
+    return { accion, repintar: (ivaPagina: string) => rerender(formulario(ivaPagina)) };
+  }
+
+  it("muestra el IVA real de la orden, no el que se intentó guardar", async () => {
+    const { accion } = montar("21");
+    fireEvent.change(selector("IVA"), { target: { value: "4" } });
+    await enviar(accion, "Guardar cambios");
+
+    expect(screen.getByRole("alert").textContent).toBe(CONFLICTO);
+    expect(selector("IVA").value).toBe("21");
+  });
+
+  it("sigue al IVA de la orden cuando la página se repinta con datos nuevos", async () => {
+    const { accion, repintar } = montar("21");
+    fireEvent.change(selector("IVA"), { target: { value: "4" } });
+    await enviar(accion, "Guardar cambios");
+
+    repintar("10"); // p. ej. tras añadir una línea o avanzar el estado
+    expect(screen.getByRole("alert").textContent).toBe(CONFLICTO);
+    expect(selector("IVA").value).toBe("10");
+  });
+});
+
 describe("FormularioOrden (alta)", () => {
   function montar(vehiculoId = "") {
     const enviados: Record<string, string>[] = [];

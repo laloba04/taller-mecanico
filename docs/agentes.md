@@ -16,3 +16,4 @@ Fallos que Testing no detectó: aparecieron al probar la app en el navegador.
 | Fecha | Fase | Fallo | Por qué no se detectó | Corrección de Develop |
 |---|---|---|---|---|
 | 2026-12-20 | 4 | Tras enviar un formulario, los desplegables volvían a su valor inicial. Al guardar un IVA del 10 % se mostraba 21 %, y un segundo guardado lo restauraba. | No había tests que enviaran los formularios y comprobaran el desplegable después. | `key` en el `<select>` de `CampoSelector` y 13 tests de los formularios de órdenes, líneas y vehículos. Testing lo aprobó tras comprobar que 7 fallan sin la corrección. |
+| 2026-12-23 | 5 | Tras un conflicto de versión, el desplegable del IVA mostraba el valor rechazado y no el de los totales. | Los tests del conflicto comprobaban justo ese comportamiento: daban por bueno que se conservara el IVA enviado. | El IVA sale de la página cuando hay conflicto. 2 tests nuevos y 3 corregidos; Testing comprobó que los 5 fallan sin la corrección. |

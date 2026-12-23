@@ -68,7 +68,10 @@ export function FormularioOrden({
 }: Props) {
   const [estado, accionFormulario, pendiente] = useActionState(accion, ESTADO_FORMULARIO_INICIAL);
   const versionVista = useVersionVista(version, valoresIniciales, estado);
-  const valores = { ...valoresIniciales, ...estado.valores };
+  // Tras un conflicto el IVA enviado no se guardó: se muestra el de la orden (el de los totales).
+  const valores = estado.conflicto
+    ? { ...valoresIniciales, ...estado.valores, iva_porcentaje: valoresIniciales.iva_porcentaje }
+    : { ...valoresIniciales, ...estado.valores };
   const errores = estado.errores ?? {};
   const prefijo = id ? "orden-editar" : "orden-nueva";
 
