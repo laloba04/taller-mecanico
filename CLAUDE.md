@@ -42,7 +42,7 @@ Nada está terminado sin `npm run check` en verde y veredicto APROBADO.
 3. Clientes y vehículos ✅
 4. Órdenes de trabajo (estados, líneas, IVA, total) ✅
 5. Historial por matrícula + panel ✅
-6. PDF presupuesto/factura
+6. PDF presupuesto/factura ✅
 7. Borrador de orden con IA (Groq)
 8. Datos demo + Vercel público + README final
 9. Solicitudes de presupuesto
@@ -52,4 +52,4 @@ Nada está terminado sin `npm run check` en verde y veredicto APROBADO.
 
 Detalle de las fases 9–12 en docs/plan-fases-9-12.md. No se empiezan hasta tener la fase 8 desplegada.
 
-Estado actual: Fase 6 implementada (PDF de presupuesto y factura; la factura sale como proforma "sin validez fiscal" hasta la tarea 9.1). **Siguiente, en este orden: (1) las dos mejoras de testing en un commit `fix:`: quitar el atributo `download` del enlace del PDF en la ficha de la orden, para que los errores se vean como texto y no se guarden como archivo, y ocultar el botón de factura cuando la orden entregada no tiene una fecha de entrega válida; (2) las pruebas manuales de la Fase 6 en `docs/pruebas-manuales.md`; la prueba 6 (dos cuentas) la hace el usuario con una segunda cuenta que crea él. No empezar la Fase 7 hasta que el usuario lo pida.** Si la app no carga datos, comprobar si Supabase ha pausado el proyecto por inactividad y pedir al usuario que lo reactive. Nota: `next dev` usa `.next-dev` y `next build` usa `.next`.
+Estado actual: Fase 6 terminada (PDF de presupuesto y factura; la factura sale como proforma "sin validez fiscal" hasta la tarea 9.1; las 8 pruebas manuales correctas en `docs/pruebas-manuales.md`, la 6 con dos cuentas). Las órdenes `65fb58a4` (cuenta A) y `48f5b8d9` (cuenta B) son órdenes de prueba de aislamiento: no entregarlas ni borrarlas. **Siguiente: Fase 7 (borrador de orden con IA), sin empezar; esperar a que el usuario lo pida.** Si la app no carga datos, comprobar si Supabase ha pausado el proyecto por inactividad y pedir al usuario que lo reactive. Nota: `next dev` usa `.next-dev` y `next build` usa `.next`.
