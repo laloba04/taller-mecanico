@@ -108,3 +108,11 @@ export const COLUMNAS_HISTORIAL: ColumnaLista<FilaResumenOrden>[] = [
   columnaDescripcion,
   columnaTotal,
 ];
+
+/** Panel, órdenes listas para entregar: entrada, matrícula, cliente y total. */
+export const COLUMNAS_LISTAS_PANEL: ColumnaLista<FilaResumenOrden>[] = [
+  columnaEntrada,
+  columnaMatricula,
+  columnaCliente,
+  columnaTotal,
+];

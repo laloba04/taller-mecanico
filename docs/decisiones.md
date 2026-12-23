@@ -60,3 +60,8 @@ Decisiones que ya están en el código, con el motivo que consta en los comentar
 ## Un agente programa y otro revisa
 - **Decisión:** Develop implementa y Testing comprueba las directrices sin poder editar archivos. El orquestador reparte las tareas y hace los commits.
 - **Dónde:** `CLAUDE.md`, `.claude/agents/`, commit `042c1b5`.
+
+## Facturación del panel
+- **Decisión:** «Facturado» en el panel es la suma con IVA de las órdenes entregadas cuya `fecha_entrega` cae en el mes actual, calculado en hora de España (`Europe/Madrid`), no en UTC. Las órdenes con datos no válidos no suman y se avisa.
+- **Motivo:** decidido por el usuario el 2026-12-23. Una entrega el día 1 a las 00:30 hora española es de ese mes.
+- **Dónde:** `src/lib/panel.ts` (`mesActual`, `facturacionMes`), `src/app/(app)/panel/page.tsx`.
