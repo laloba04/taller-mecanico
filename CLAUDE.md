@@ -41,7 +41,7 @@ Nada está terminado sin `npm run check` en verde y veredicto APROBADO.
 2. Auth + layout móvil ✅
 3. Clientes y vehículos ✅
 4. Órdenes de trabajo (estados, líneas, IVA, total) ✅
-5. Historial por matrícula + panel
+5. Historial por matrícula + panel ✅
 6. PDF presupuesto/factura
 7. Borrador de orden con IA (Groq)
 8. Datos demo + Vercel público + README final
@@ -52,4 +52,4 @@ Nada está terminado sin `npm run check` en verde y veredicto APROBADO.
 
 Detalle de las fases 9–12 en docs/plan-fases-9-12.md. No se empiezan hasta tener la fase 8 desplegada.
 
-Estado actual: Fase 4 terminada (órdenes con estados, líneas, IVA y total; CI en verde y pruebas manuales en `docs/pruebas-manuales.md`). Corregidos los desplegables y la actualización perdida al editar una orden (`docs/problemas.md`), sin nada pendiente de la Fase 4. **Fase 5 (historial por matrícula + panel) empezada.** Historial por matrícula y panel hechos (facturación = entregado en el mes actual, hora de España); faltan las pruebas manuales de la Fase 5 antes de marcarla. Si la app no carga datos, comprobar si Supabase ha pausado el proyecto por inactividad y pedir al usuario que lo reactive. Nota: `next dev` usa `.next-dev` y `next build` usa `.next`.
+Estado actual: Fase 5 terminada (historial por matrícula y panel; facturación = entregado en el mes actual, hora de España; CI en verde y pruebas manuales en `docs/pruebas-manuales.md`). **Siguiente: Fase 6 (PDF presupuesto/factura), sin empezar; esperar a que el usuario lo pida.** Si la app no carga datos, comprobar si Supabase ha pausado el proyecto por inactividad y pedir al usuario que lo reactive. Nota: `next dev` usa `.next-dev` y `next build` usa `.next`.

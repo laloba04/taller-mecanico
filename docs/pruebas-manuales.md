@@ -32,3 +32,23 @@ Se usa la orden de prueba de `1234BCD`. Las pruebas 12–14 van al final y en es
 - **Prueba 10:** Chrome no permitió estrechar la ventana, así que la app se cargó en marcos de 390 px, que aplican los mismos estilos. No se ha probado en un móvil real.
 - **Prueba 11:** hasta el 2026-12-20, el IVA cambiado desde la segunda pestaña se guardaba sin avisar. Se corrigió ese día: ver "Actualización perdida" en `problemas.md`.
 - **Pruebas 13 y 14:** el error lo da la Server Action, que comprueba el estado antes de escribir. El trigger de la base de datos es una segunda barrera y estas pruebas no llegan a él.
+
+## Fase 5 · Historial por matrícula y panel
+
+Hechas en Chrome contra la base de datos real el 2026-12-23, con las dos órdenes de `1234BCD`: una entregada el 20/12 (155,98 €) y otra en "Listo para entregar" (100 € al 4 %, 104,00 €). La prueba 2 entrega esa orden y no se puede deshacer.
+
+| N.º | Prueba | Resultado esperado | Resultado |
+|---|---|---|---|
+| 1 | Entrar en `/panel` | Abiertas 1, listas 1, "Facturado en diciembre de 2026" 155,98 € y la orden lista en la lista | Correcto (2026-12-23) |
+| 2 | Entregar la orden lista y volver al panel | Abiertas 0, listas 0, facturado 259,98 € y "No hay órdenes listas para entregar." | Correcto (2026-12-23) |
+| 3 | Pulsar "Listas para entregar" y la fecha de la orden en la lista | Llevan a `/ordenes?estado=listo` (con solo esa orden) y a la ficha de la orden | Correcto (2026-12-23) |
+| 4 | Panel sin órdenes listas | Texto de lista vacía | Correcto (2026-12-23), dentro de la prueba 2 |
+| 5 | Historial con `1234 bcd` y con `1234-BCD` | Vehículo y cliente, las dos órdenes de la más reciente a la más antigua y "Total facturado (1 orden entregada)" 155,98 € | Correcto (2026-12-23) |
+| 6 | Historial con `abc` y con `0000 xyz` | Aviso de matrícula no válida; "No hay ningún vehículo con la matrícula 0000XYZ." | Correcto (2026-12-23) |
+| 7 | "Ver historial" en la ficha del vehículo | Lleva a `/historial?matricula=1234BCD` | Correcto (2026-12-23) |
+| 8 | Panel e historial a 390 px, también con 80 caracteres seguidos en `?matricula=` | Sin scroll horizontal; el aviso parte el texto | Correcto (2026-12-23) |
+
+### Notas
+- **Ventana de 390 px:** como en la Fase 4, con iframes de 390 × 844 dentro de la pestaña, midiendo `scrollWidth` igual a `clientWidth`.
+- **Detalle visual sin corregir:** en las tablas de escritorio, las celdas con enlace (fecha, matrícula, cliente) quedan unos píxeles más bajas que las de texto. No afecta al uso.
+- **Capturas:** fuera del repositorio, en `D:\taller-mecanico-capturas\fase-5\`.
