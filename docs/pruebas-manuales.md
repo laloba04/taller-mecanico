@@ -57,18 +57,22 @@ Hechas en Chrome contra la base de datos real el 2026-12-23, con las dos órdene
 
 ## Fase 6 · PDF de presupuesto y factura
 
-Pendientes. Datos de partida: las tres órdenes de `1234BCD` están entregadas; la de la prueba 9 de la Fase 5 (`f163d64d`) tiene 100 € + 10 € de piezas al 10 % (121,00 €). Para el presupuesto hace falta una orden nueva sin entregar. Para la prueba 6 hace falta una segunda cuenta con al menos una orden.
+Hechas en Chrome contra la base de datos real el 2026-12-23, tras el commit `edf217e` (enlace sin `download` y botón de factura con fecha de entrega válida). Datos de partida: las tres órdenes de `1234BCD` están entregadas; la de la prueba 9 de la Fase 5 (`f163d64d`) tiene 100 € + 10 € de piezas al 10 % (121,00 €). Para el presupuesto hace falta una orden nueva sin entregar. Para la prueba 6 hace falta una segunda cuenta con al menos una orden.
 
 | N.º | Prueba | Resultado esperado | Resultado |
 |---|---|---|---|
-| 1 | Orden nueva de `1234BCD` sin entregar, con 2 × 45,90 € de piezas y 1,5 × 33,33 € de mano de obra al 21 %; pulsar "Descargar presupuesto (PDF)" | Baja `presupuesto-1234BCD-<fecha de hoy>.pdf`: "Presupuesto", sin aviso fiscal; base 141,80 €, IVA (21 %) 29,78 €, total 171,58 €, igual que el bloque de Totales | Pendiente |
-| 2 | Abrir ese PDF | Acentos, ñ y € bien; las líneas en el mismo orden que en la ficha; cliente, vehículo y fecha de entrada | Pendiente |
-| 3 | En la ficha de la orden entregada `f163d64d`, pulsar "Descargar factura (PDF)" | Baja `factura-1234BCD-2026-12-23.pdf`: "Factura proforma" y "Documento sin validez fiscal"; base 110,00 €, IVA (10 %) 11,00 €, total 121,00 €; fechas de entrada y de entrega | Pendiente |
-| 4 | Cambiar a mano en la URL el tipo al que no toca (`/factura` de la orden nueva; `/presupuesto` de `f163d64d`) | Mensaje de error claro, sin PDF | Pendiente |
-| 5 | URL con un id que no es un uuid (`/api/ordenes/abc/factura`) o con un tipo inventado (`.../recibo`) | Error de petición no válida, sin PDF | Pendiente |
+| 1 | Orden nueva de `1234BCD` sin entregar, con 2 × 45,90 € de piezas y 1,5 × 33,33 € de mano de obra al 21 %; pulsar "Descargar presupuesto (PDF)" | Baja `presupuesto-1234BCD-<fecha de hoy>.pdf`: "Presupuesto", sin aviso fiscal; base 141,80 €, IVA (21 %) 29,78 €, total 171,58 €, igual que el bloque de Totales | Correcto (2026-12-23): orden `65fb58a4`, mismo desglose en pantalla y en el PDF |
+| 2 | Abrir ese PDF | Acentos, ñ y € bien; las líneas en el mismo orden que en la ficha; cliente, vehículo y fecha de entrada | Correcto (2026-12-23) |
+| 3 | En la ficha de la orden entregada `f163d64d`, pulsar "Descargar factura (PDF)" | Baja `factura-1234BCD-2026-12-23.pdf`: "Factura proforma" y "Documento sin validez fiscal"; base 110,00 €, IVA (10 %) 11,00 €, total 121,00 €; fechas de entrada y de entrega | Correcto (2026-12-23) |
+| 4 | Cambiar a mano en la URL el tipo al que no toca (`/factura` de la orden nueva; `/presupuesto` de `f163d64d`) | Mensaje de error claro, sin PDF | Correcto (2026-12-23): 409 con "La factura solo está disponible cuando la orden está entregada." y "La orden ya está entregada: descarga la factura en lugar del presupuesto.", visto como texto en la pestaña, sin descarga |
+| 5 | URL con un id que no es un uuid (`/api/ordenes/abc/factura`) o con un tipo inventado (`.../recibo`) | Error de petición no válida, sin PDF | Correcto (2026-12-23): 400 "Petición no válida: revisa la orden y el tipo de documento.", texto UTF-8, sin descarga |
 | 6 | Con la sesión de la cuenta A, abrir `/api/ordenes/<id de una orden de la cuenta B>/presupuesto` (y `/factura`); después al revés | "Orden no encontrada.", sin PDF ni ningún dato de la otra cuenta | Pendiente |
-| 7 | En una ventana privada, sin sesión, abrir la URL del PDF de una orden propia | Lleva a `/login` | Pendiente |
-| 8 | Ficha de la orden en una ventana de 390 px | El botón de descarga ocupa el ancho, se pulsa bien y no hay desplazamiento horizontal | Pendiente |
+| 7 | En una ventana privada, sin sesión, abrir la URL del PDF de una orden propia | Lleva a `/login` | Correcto (2026-12-23): petición sin cookies (equivale a ventana privada) → 307 a `/login?siguiente=…` |
+| 8 | Ficha de la orden en una ventana de 390 px | El botón de descarga ocupa el ancho, se pulsa bien y no hay desplazamiento horizontal | Correcto (2026-12-23): en `65fb58a4` (presupuesto) y `f163d64d` (factura), botón de 341 × 44 px a todo el ancho, sin `download`, centro pulsable y `scrollWidth` igual a `clientWidth` (373) |
 
 ### Notas
 - **Al terminar:** entregar o borrar la orden nueva para no dejar ninguna pendiente en el panel.
+- **Prueba 6:** pendiente, con una segunda cuenta. La orden nueva `65fb58a4` se deja sin entregar hasta entonces.
+- **Sesión cerrada durante la prueba 8:** a las 17:58 el servidor recibió un POST a `/ordenes/97b400c4…` (página en la que no estaba trabajando el orquestador) seguido de `/login`, y a partir de ahí la sesión de Chrome quedó cerrada. La prueba 8 se repitió después de volver a entrar. Probablemente un "Cerrar sesión" desde otra pestaña, que en Supabase cierra todas las sesiones. No cambió ningún dato.
+- **Cabeceras de los errores:** todas las respuestas de error llevan `Cache-Control: no-store, private` y ninguna `Content-Disposition`.
+- **Capturas y PDF descargados:** fuera del repositorio, en `D:\taller-mecanico-capturas\fase-6\`.
