@@ -52,4 +52,4 @@ Nada está terminado sin `npm run check` en verde y veredicto APROBADO.
 
 Detalle de las fases 9–12 en docs/plan-fases-9-12.md. No se empiezan hasta tener la fase 8 desplegada.
 
-Estado actual: Fase 5 terminada (historial por matrícula y panel; facturación = entregado en el mes actual, hora de España; CI en verde y pruebas manuales en `docs/pruebas-manuales.md`). **Siguiente: Fase 6 (PDF presupuesto/factura), sin empezar; esperar a que el usuario lo pida.** Si la app no carga datos, comprobar si Supabase ha pausado el proyecto por inactividad y pedir al usuario que lo reactive. Nota: `next dev` usa `.next-dev` y `next build` usa `.next`.
+Estado actual: Fase 6 implementada (PDF de presupuesto y factura; la factura sale como proforma "sin validez fiscal" hasta la tarea 9.1). **Pendiente: pruebas manuales de la Fase 6 en `docs/pruebas-manuales.md` (la prueba con dos cuentas necesita una segunda cuenta que crea el usuario). No empezar la Fase 7 hasta que el usuario lo pida.** Si la app no carga datos, comprobar si Supabase ha pausado el proyecto por inactividad y pedir al usuario que lo reactive. Nota: `next dev` usa `.next-dev` y `next build` usa `.next`.
