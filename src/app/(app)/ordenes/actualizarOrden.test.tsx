@@ -241,6 +241,22 @@ describe("FormularioOrden con actualizarOrden", () => {
     expect(iva().value).toBe(String(bd.filas[0].iva_porcentaje));
   });
 
+  it("tras un conflicto, un IVA elegido sin guardar sobrevive a un repintado con el mismo IVA y al guardar vuelve al real", async () => {
+    const { rerender } = render(formulario());
+    cambiarEnOtraPestana({ estado: "en_reparacion" }); // el IVA real sigue siendo 21
+    elegirIva("10");
+    await guardarConConflicto();
+    expect(iva().value).toBe("21");
+
+    elegirIva("0");
+    rerender(formulario()); // mismo IVA real: la `key` del desplegable no cambia
+    expect(iva().value).toBe("0");
+
+    await guardarConConflicto();
+    expect(bd.filas[0].iva_porcentaje).toBe(21);
+    expect(iva().value).toBe("21");
+  });
+
   it("guarda sin recargar después de avanzar el estado en la misma página", async () => {
     const { rerender } = render(formulario());
     escribir("A medias");

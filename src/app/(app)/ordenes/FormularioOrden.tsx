@@ -68,7 +68,8 @@ export function FormularioOrden({
 }: Props) {
   const [estado, accionFormulario, pendiente] = useActionState(accion, ESTADO_FORMULARIO_INICIAL);
   const versionVista = useVersionVista(version, valoresIniciales, estado);
-  // Tras un conflicto el IVA enviado no se guardó: se muestra el de la orden (el de los totales).
+  // Tras un conflicto no se guardó nada. La descripción enviada se conserva a propósito, para no
+  // perder lo escrito; el IVA enviado no: se muestra el real de la orden (el mismo que los totales).
   const valores = estado.conflicto
     ? { ...valoresIniciales, ...estado.valores, iva_porcentaje: valoresIniciales.iva_porcentaje }
     : { ...valoresIniciales, ...estado.valores };
