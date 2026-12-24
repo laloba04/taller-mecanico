@@ -150,6 +150,9 @@ export type ErrorBorrador =
   | "sin_descripcion"
   | "error_bd"
   | "sin_clave"
+  | "limite_usuario"
+  | "limite_global"
+  | "error_limite"
   | "limite"
   | "respuesta_no_valida"
   | "fallo"
@@ -173,6 +176,16 @@ export const ERRORES_BORRADOR: Readonly<Record<ErrorBorrador, { estado: number; 
     estado: 503,
     mensaje: "El borrador con IA no está disponible: falta configurar el servicio.",
   },
+  limite_usuario: {
+    estado: 429,
+    mensaje: "Has llegado al límite de borradores con IA de hoy. Vuelve a intentarlo mañana.",
+  },
+  limite_global: {
+    estado: 429,
+    mensaje:
+      "Se ha alcanzado el límite diario de borradores con IA de la aplicación. Vuelve a intentarlo mañana.",
+  },
+  error_limite: { estado: 500, mensaje: "No se pudo comprobar el límite de uso." },
   limite: {
     estado: 429,
     mensaje: "Se ha alcanzado el límite de uso de la IA. Espera un poco e inténtalo de nuevo.",

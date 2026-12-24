@@ -1,4 +1,5 @@
-// Tipos escritos a mano a partir de supabase/migrations/20261124000000_esquema_inicial.sql.
+// Tipos escritos a mano a partir de supabase/migrations/20261124000000_esquema_inicial.sql
+// y de la función RPC de supabase/migrations/20261224100547_limite_ia.sql.
 // Si cambia el esquema, actualizar también este archivo.
 
 export type EstadoOrden = "recibido" | "en_reparacion" | "listo" | "entregado";
@@ -150,7 +151,12 @@ export type Database = {
       };
     };
     Views: Record<never, never>;
-    Functions: Record<never, never>;
+    Functions: {
+      consumir_llamada_ia: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+    };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;
   };

@@ -13,6 +13,11 @@ import { crearClienteServidor } from "@/lib/supabase/server";
  *   se vuelve a comprobar la sesión por si acaso (401).
  * - La orden se lee con la sesión del usuario: la RLS solo devuelve sus filas.
  *   Si no hay fila (no existe o es de otro usuario) se responde 404.
+ * - Justo antes de llamar a Groq se consume una llamada del límite diario con
+ *   la RPC `consumir_llamada_ia` (10 al día el demo, 20 el resto, 80 entre
+ *   todos; ver `supabase/migrations/20261224100547_limite_ia.sql`). Los
+ *   errores 400, 401, 404, 409 y 503 no consumen llamada. Si no se puede
+ *   comprobar el límite, no se llama a Groq.
  * - A Groq solo van marca, modelo, año y descripción (ver `src/lib/ia.ts`).
  * - Solo es un borrador: no se guarda nada; el usuario decide qué usar.
  */
@@ -69,6 +74,13 @@ export async function POST(peticion: Request): Promise<Response> {
 
   const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) return error("sin_clave");
+
+  // Atómica en la BD: cuenta aunque Groq falle después (se limita el gasto en Groq).
+  const { data: limite, error: errorLimite } = await supabase.rpc("consumir_llamada_ia");
+  if (errorLimite) return error("error_limite");
+  if (limite === "limite_usuario") return error("limite_usuario");
+  if (limite === "limite_global") return error("limite_global");
+  if (limite !== "ok") return error("error_limite");
 
   const resultado = await pedirBorradorGroq(
     {

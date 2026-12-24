@@ -50,11 +50,30 @@ function fila(extra: Partial<FilaSimulada> = {}): FilaSimulada {
   };
 }
 
-/** Tabla `ordenes` simulada: solo las filas que la RLS dejaría ver al usuario. */
-const bd = { ordenes: [] as FilaSimulada[], fallar: false };
+/**
+ * Tabla `ordenes` simulada: solo las filas que la RLS dejaría ver al usuario.
+ * `limite`: lo que devuelve la RPC `consumir_llamada_ia` ("error" simula un fallo).
+ */
+const bd = {
+  ordenes: [] as FilaSimulada[],
+  fallar: false,
+  limite: "ok" as string,
+  llamadasRpc: 0,
+};
 
 async function fetchSupabase(entrada: RequestInfo | URL, opciones?: RequestInit): Promise<Response> {
   const url = new URL(String(entrada));
+  if (url.pathname.endsWith("/rpc/consumir_llamada_ia")) {
+    if (opciones?.method !== "POST") throw new Error("La RPC se llama con POST.");
+    bd.llamadasRpc += 1;
+    if (bd.limite === "error") {
+      return Response.json(
+        { code: "XX000", message: "detalle interno de la RPC", details: null, hint: null },
+        { status: 500 },
+      );
+    }
+    return Response.json(bd.limite);
+  }
   if ((opciones?.method ?? "GET") !== "GET") throw new Error("Solo se simulan lecturas.");
   if (!url.pathname.endsWith("/ordenes")) throw new Error(`Ruta no simulada: ${url.pathname}`);
   if (bd.fallar) {
@@ -133,6 +152,8 @@ function cuerpoEnviado(): { texto: string; json: Record<string, unknown> } {
 beforeEach(() => {
   bd.ordenes = [fila()];
   bd.fallar = false;
+  bd.limite = "ok";
+  bd.llamadasRpc = 0;
   groq.mockReset();
   groq.mockResolvedValue(respuestaGroq(BORRADOR));
   vi.stubGlobal("fetch", groq);
@@ -219,6 +240,7 @@ describe("POST /api/ia/borrador: errores de la petición y de la orden", () => {
   ])("400 con %s", async (_caso, cuerpo) => {
     await comprobarError(await pedir(cuerpo), 400, ERRORES_BORRADOR.peticion_no_valida.mensaje);
     expect(groq).not.toHaveBeenCalled();
+    expect(bd.llamadasRpc).toBe(0);
   });
 
   it("400 si el Content-Type no es JSON", async () => {
@@ -240,6 +262,7 @@ describe("POST /api/ia/borrador: errores de la petición y de la orden", () => {
     vi.mocked(cliente.auth.getUser).mockRestore();
     await comprobarError(await pedir({ orden_id: ID }), 401, ERRORES_BORRADOR.sin_sesion.mensaje);
     expect(groq).not.toHaveBeenCalled();
+    expect(bd.llamadasRpc).toBe(0);
   });
 
   it("404 si la orden no existe o es de otro usuario (la RLS no la devuelve)", async () => {
@@ -249,6 +272,7 @@ describe("POST /api/ia/borrador: errores de la petición y de la orden", () => {
       ERRORES_BORRADOR.no_encontrada.mensaje,
     );
     expect(groq).not.toHaveBeenCalled();
+    expect(bd.llamadasRpc).toBe(0);
   });
 
   it("500 sin detalles internos si falla la BD", async () => {
@@ -263,6 +287,7 @@ describe("POST /api/ia/borrador: errores de la petición y de la orden", () => {
     bd.ordenes = [fila({ estado: "entregado" })];
     await comprobarError(await pedir({ orden_id: ID }), 409, ERRORES_BORRADOR.entregada.mensaje);
     expect(groq).not.toHaveBeenCalled();
+    expect(bd.llamadasRpc).toBe(0);
   });
 
   it.each([null, "", "   \n "])("409 si la orden no tiene descripción (%j)", async (descripcion) => {
@@ -273,6 +298,7 @@ describe("POST /api/ia/borrador: errores de la petición y de la orden", () => {
       ERRORES_BORRADOR.sin_descripcion.mensaje,
     );
     expect(groq).not.toHaveBeenCalled();
+    expect(bd.llamadasRpc).toBe(0);
   });
 
   it("los dos 409 tienen mensajes distintos", () => {
@@ -283,6 +309,7 @@ describe("POST /api/ia/borrador: errores de la petición y de la orden", () => {
     vi.stubEnv("GROQ_API_KEY", valor);
     await comprobarError(await pedir({ orden_id: ID }), 503, ERRORES_BORRADOR.sin_clave.mensaje);
     expect(groq).not.toHaveBeenCalled();
+    expect(bd.llamadasRpc).toBe(0);
   });
 
   it("409 antes que 503: una orden entregada sin clave es 409", async () => {
@@ -290,6 +317,66 @@ describe("POST /api/ia/borrador: errores de la petición y de la orden", () => {
     bd.ordenes = [fila({ estado: "entregado" })];
     expect((await pedir({ orden_id: ID })).status).toBe(409);
   });
+});
+
+describe("POST /api/ia/borrador: límite diario de uso", () => {
+  it("con 'ok' consume una llamada y llama a Groq una sola vez", async () => {
+    const respuesta = await pedir({ orden_id: ID });
+    expect(respuesta.status).toBe(200);
+    expect(bd.llamadasRpc).toBe(1);
+    expect(groq).toHaveBeenCalledTimes(1);
+  });
+
+  it("429 con 'limite_usuario', sin llamar a Groq", async () => {
+    bd.limite = "limite_usuario";
+    await comprobarError(
+      await pedir({ orden_id: ID }),
+      429,
+      "Has llegado al límite de borradores con IA de hoy. Vuelve a intentarlo mañana.",
+    );
+    expect(bd.llamadasRpc).toBe(1);
+    expect(groq).not.toHaveBeenCalled();
+  });
+
+  it("429 con 'limite_global', sin llamar a Groq", async () => {
+    bd.limite = "limite_global";
+    await comprobarError(
+      await pedir({ orden_id: ID }),
+      429,
+      "Se ha alcanzado el límite diario de borradores con IA de la aplicación. Vuelve a intentarlo mañana.",
+    );
+    expect(groq).not.toHaveBeenCalled();
+  });
+
+  it("los tres mensajes de límite son distintos", () => {
+    const mensajes = new Set([
+      ERRORES_BORRADOR.limite_usuario.mensaje,
+      ERRORES_BORRADOR.limite_global.mensaje,
+      ERRORES_BORRADOR.limite.mensaje,
+    ]);
+    expect(mensajes.size).toBe(3);
+  });
+
+  it("500 sin detalles si falla la RPC, sin llamar a Groq", async () => {
+    bd.limite = "error";
+    const respuesta = await pedir({ orden_id: ID });
+    expect(await respuesta.clone().text()).not.toContain("detalle interno");
+    await comprobarError(respuesta, 500, "No se pudo comprobar el límite de uso.");
+    expect(groq).not.toHaveBeenCalled();
+  });
+
+  it.each(["sin_sesion", "otra_cosa", ""])(
+    "500 si la RPC devuelve %j, sin llamar a Groq",
+    async (valor) => {
+      bd.limite = valor;
+      await comprobarError(
+        await pedir({ orden_id: ID }),
+        500,
+        ERRORES_BORRADOR.error_limite.mensaje,
+      );
+      expect(groq).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("POST /api/ia/borrador: errores de Groq", () => {
