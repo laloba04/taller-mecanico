@@ -73,3 +73,24 @@ Decisiones que ya están en el código, con el motivo que consta en los comentar
 - **Datos que se envían a Groq:** solo marca, modelo, año y descripción de la orden. Nunca cliente, teléfono, email, matrícula, kilómetros ni ids. La descripción va delimitada como datos, separada de las instrucciones, y la ficha avisa de que no se escriban datos personales en ella.
 - **Respuesta:** `json_schema` con `strict: true` y, aun así, validación completa con Zod; si algo no cuadra se rechaza entera (502), no se recorta.
 - **Dónde:** `src/lib/ia.ts`, `src/app/api/ia/borrador/route.ts`, `src/app/(app)/ordenes/BorradorIA.tsx`, `docs/arquitectura.md`.
+
+## Tablas internas sin políticas (excepción a D08)
+- **Decisión:** los contadores del límite de IA (`privado.uso_ia` y `privado.uso_ia_global`) tienen RLS activado y ninguna política. Es una excepción a D08 aceptada por el usuario el 2026-12-24, solo para tablas nombradas una a una en la directriz.
+- **Motivo:** si el usuario pudiera escribir en su contador, podría ponerlo a 0 y saltarse el límite. Por eso solo los modifica `public.consumir_llamada_ia()`, que es `security definer` y toma el usuario de `auth.uid()`.
+- **Condiciones:** fuera de `public` (en `privado`, que la API no publica), RLS activado, sin políticas y sin ningún permiso para `anon` ni `authenticated`. Se comprueba en la base que un usuario normal no puede leerlas, modificarlas ni borrarlas. Una tabla nueva solo entra en la excepción si se añade a la lista de D08.
+- **Dónde:** `supabase/migrations/20261224100547_limite_ia.sql`, [`DIRECTRICES.md`](../DIRECTRICES.md) (D08).
+
+## Fechas de entrega del demo
+- **Decisión:** al restaurar los datos demo, las órdenes entregadas quedan con la fecha de entrega de la restauración. No se desactiva ningún trigger.
+- **Motivo:** decidido por el usuario el 2026-12-24. El trigger `ordenes_validar_estado` pone `fecha_entrega` al entregar y no deja fijarla a mano; desactivarlo abriría una puerta a saltarse las reglas de estados. Como la restauración es diaria, el panel siempre muestra facturación del mes.
+- **Dónde:** `supabase/migrations/20261224101112_datos_demo.sql`.
+
+## Trigger en `auth.users` para proteger al demo
+- **Decisión:** un trigger `before update` en `auth.users` rechaza los cambios de contraseña, email, teléfono y metadatos (`raw_user_meta_data`) del usuario demo, cuya contraseña será pública.
+- **Por qué no otras opciones (documentación de Supabase):**
+  - *Require reauthentication when changing password*: no se pide si la sesión se creó en las últimas 24 horas, que es el caso de un visitante que acaba de entrar; además, el código se envía al email del demo, que no es un buzón real.
+  - *Require current password when changing password*: la contraseña actual es pública, así que no protege nada.
+  - *Auth Hooks*: ninguno se ejecuta antes de modificar un usuario, así que no pueden bloquear el cambio.
+  - La página *User Management › Using triggers* presenta los triggers en `auth.users` como la forma admitida de reaccionar a cambios, y avisa de que el error de un trigger hace fallar la operación de Auth, que es el efecto que se busca.
+- **Detalle:** el inicio de sesión sigue funcionando porque solo se bloquean esas columnas. El administrador puede hacer cambios desde el editor SQL con `set local app.permitir_cambio_demo = 'on'`.
+- **Dónde:** `supabase/migrations/20261224101144_proteger_usuario_demo.sql`.

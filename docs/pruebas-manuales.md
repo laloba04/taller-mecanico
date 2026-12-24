@@ -98,3 +98,25 @@ Tras el commit `7be5aa1`. Todas hechas el 2026-12-24: la 1 cubierta con test aut
 ### Notas
 - **Orden de prueba de la Fase 7:** `bc1fe042` (cuenta A, `1234BCD`, sin entregar), creada el 2026-12-24 para estas pruebas. Tiene una línea de mano de obra de 60,00 € (prueba 4). No usar `65fb58a4` ni `48f5b8d9`.
 - **Capturas:** fuera del repositorio, en `D:\taller-mecanico-capturas\fase-7\`.
+
+## Fase 8 · Parte A (preparar la publicación)
+
+Comprobaciones en la base hechas por el orquestador el 2026-12-24 con `execute_sql`, justo después de aplicar cada migración. Las que cambian datos se hicieron dentro de transacciones con `rollback`. El SQL completo está en `D:\taller-mecanico-capturas\fase-8\revision-sql.md`, fuera del repo.
+
+| N.º | Prueba | Resultado esperado | Resultado |
+|---|---|---|---|
+| 1 | Permisos de `privado.uso_ia` y `privado.uso_ia_global` (`has_schema_privilege`, `has_table_privilege`) | `anon` y `authenticated` sin `usage` del esquema ni permisos de lectura o escritura; RLS activado y 0 políticas | Correcto (2026-12-24) |
+| 2 | Como `authenticated`: `select` en `uso_ia`, `update` en `uso_ia` y `delete` en `uso_ia_global` | Las tres fallan | Correcto (2026-12-24): las tres dan «permission denied for schema privado» |
+| 3 | `consumir_llamada_ia()` 11 veces con la sesión del demo | 10 × `ok` y la 11.ª `limite_usuario`, sin sumar en el contador global | Correcto (2026-12-24): `ok` ×10, `limite_usuario`; el global queda en 10 |
+| 4 | `consumir_llamada_ia()` con el contador global del día en 80 | `limite_global`, sin sumar en el contador del usuario | Correcto (2026-12-24) |
+| 5 | Huella `md5` de clientes, vehículos, órdenes y líneas de las cuentas que no son el demo, antes y después de ejecutar dos veces `privado.restaurar_datos_demo()` | Idéntica | Correcto (2026-12-24): `3d52933ca30fc1af038be064a6774a7a`, 19 filas, antes y después |
+| 6 | Datos del demo tras la restauración | 6 clientes, 8 vehículos, 15 órdenes (3 recibido, 3 en reparación, 2 listo, 7 entregado); las entregadas, en el mes en curso | Correcto (2026-12-24): además, 36 líneas y 7 entregadas en diciembre |
+| 7 | Restaurar con el email del demo cambiado (transacción con `rollback`) | No hace nada: siguen las mismas órdenes | Correcto (2026-12-24): las mismas 15 órdenes |
+| 8 | Permisos de `privado.restaurar_datos_demo()` y tarea de `pg_cron` | Sin `execute` para `public`, `anon` ni `authenticated`; tarea `restaurar-datos-demo` a las `0 3 * * *`, activa | Correcto (2026-12-24) |
+| 9 | Cambiar en `auth.users` del demo `encrypted_password`, `email`, `email_change` y `raw_user_meta_data` | Los cuatro fallan con `usuario_demo_protegido` | Correcto (2026-12-24) |
+| 10 | Cambiar `last_sign_in_at` del demo, y con `set local app.permitir_cambio_demo = 'on'` cambiar sus metadatos | Los dos pasan | Correcto (2026-12-24) |
+| 11 | Advisors de seguridad de Supabase | Ningún error nuevo | Correcto (2026-12-24): solo los avisos esperados (tablas de `privado` sin políticas, la RPC ejecutable por `authenticated`) y el de contraseñas filtradas, que ya estaba |
+| 12 | Entrar con el demo después de aplicar la protección | Entra con normalidad | Pendiente (la hace Maria) |
+| 13 | Con la sesión del demo, desde la consola (`D:\taller-mecanico-capturas\fase-8\prueba-consola-demo.js`), cambiar contraseña, email y metadatos contra Auth | Los tres fallan; después, la contraseña de siempre sigue sirviendo | Pendiente (la hace Maria) |
+| 14 | Cerrar sesión en un navegador con la misma cuenta abierta en otro | El otro sigue dentro al recargar | Pendiente (la hace Maria) |
+| 15 | Al día siguiente: `cron.job_run_details` de `restaurar-datos-demo` | `succeeded` | Pendiente |

@@ -106,7 +106,7 @@ erDiagram
   }
 ```
 
-- Todas las tablas tienen `user_id`, RLS y políticas de select, insert, update y delete para `authenticated`.
+- Todas las tablas de `public` tienen `user_id`, RLS y políticas de select, insert, update y delete para `authenticated`. Las únicas excepciones son las tablas internas del límite de IA, en el esquema `privado` (ver [Esquema `privado`](#esquema-privado)).
 - Las claves foráneas entre tablas incluyen `user_id`: no se puede enlazar una fila con otra de otro usuario.
 - Los borrados van en cascada: cliente → vehículos → órdenes → líneas.
 - La matrícula es única por usuario y solo admite `A-Z` y `0-9`.
@@ -118,6 +118,7 @@ erDiagram
 | `ordenes_actualizar_updated_at` | Actualiza `updated_at` |
 | `ordenes_validar_estado` | Obliga a empezar en `recibido` y a avanzar de uno en uno, pone `fecha_entrega` al entregar y bloquea descripción, IVA y vehículo de una orden entregada |
 | `lineas_orden_bloquear_entregada` | Impide añadir, cambiar o borrar líneas de una orden entregada |
+| `proteger_usuario_demo` (en `auth.users`) | Impide cambiar la contraseña, el email, el teléfono o los metadatos del usuario demo (ver [Usuario demo](#usuario-demo)) |
 
 ## Lógica de negocio (`src/lib`)
 
@@ -185,13 +186,55 @@ La ficha de una orden no entregada tiene el botón «Proponer borrador con IA».
 3. **Sesión:** la ruta no es pública: sin sesión, el middleware redirige a `/login`. La ruta vuelve a llamar a `getUser()` y responde 401 si no hay usuario.
 4. **Solo órdenes del usuario:** la orden se lee en el servidor con `crearClienteServidor` (sin service role), con su vehículo (marca, modelo, año). Si la RLS no devuelve fila, 404 «Orden no encontrada.». Entregada → 409; sin descripción → 409 con otro mensaje.
 5. **Clave:** si falta `GROQ_API_KEY` (solo en el servidor), 503 con un mensaje claro y sin llamar a nadie.
-6. **Llamada:** `pedirBorradorGroq` hace `fetch` a `https://api.groq.com/openai/v1/chat/completions` con el modelo `openai/gpt-oss-120b` (`MODELO_IA`), `response_format` `json_schema` con `strict: true` y un tiempo máximo de 15 s (`AbortSignal.timeout`, `TIEMPO_MAXIMO_IA_MS`).
-7. **Datos que salen hacia Groq:** solo marca, modelo, año y la descripción de la orden. **Nunca** cliente, teléfono, email, matrícula, kilómetros ni ids (de la orden, del vehículo o del usuario). La ficha avisa de que no se escriban datos personales en la descripción.
-8. **Delimitación:** las instrucciones van solo en el mensaje de sistema. La descripción va en el mensaje de usuario entre `<<<DESCRIPCION_DEL_TALLER>>>` y `<<<FIN_DESCRIPCION_DEL_TALLER>>>`; el sistema dice que ese texto es un dato y que no se siguen instrucciones que contenga. Las secuencias de tres o más `<` o `>` de la descripción se sustituyen por un espacio, para que no pueda cerrar el bloque.
-9. **Validación de la respuesta:** el texto de `choices[0].message.content` se pasa por `JSON.parse` y por `esquemaBorradorIA` (Zod): `revisiones` (máx. 5 textos) y `lineas` (máx. 8, cada una con `tipo` `pieza` o `mano_obra`, `descripcion` y `cantidad`), con los límites de `src/lib/ordenes.ts` (`TIPOS_LINEA`, `DESCRIPCION_LINEA_MAXIMA`, cantidad > 0, máx. 2 decimales y ≤ 9.999,99). Si algo sobra o no cuadra, se rechaza la respuesta entera (no se recorta). El JSON Schema que se envía a Groq (`ESQUEMA_JSON_BORRADOR`) describe lo mismo, pero los límites se comprueban siempre con Zod.
-10. **Códigos:** 400 petición no válida, 401 sin sesión, 404 orden no encontrada, 409 entregada o sin descripción, 429 límite de Groq, 502 respuesta no válida o fallo de Groq (red u otro estado), 503 sin `GROQ_API_KEY`, 504 tiempo agotado, 500 si falla la consulta a la base de datos. Los errores son JSON `{ error }` con mensajes fijos en español (`ERRORES_BORRADOR`), sin el texto de Groq ni trazas; el servidor solo registra el tipo de fallo, sin la clave ni el prompt. Todas las respuestas llevan `Cache-Control: no-store, private`.
-11. **En la ficha:** `BorradorIA` muestra las revisiones y las líneas (con `ListaResponsive`) como texto. «Usar» copia tipo, descripción y cantidad al formulario «Añadir línea» con el precio vacío; la línea solo se guarda cuando el usuario pulsa «Añadir línea». La descripción de la orden no se toca.
-12. **Sesión caducada en el navegador:** si la respuesta es una redirección (`opaqueredirect` o 3xx) o un 401, se muestra «Tu sesión ha caducado. Vuelve a iniciar sesión.» con enlace a `/login`. Antes de leer el cuerpo se comprueba que el `Content-Type` es JSON: el HTML de una página nunca se lee como JSON.
+6. **Límite diario:** justo antes de llamar a Groq, la ruta consume una llamada con `supabase.rpc("consumir_llamada_ia")` (ver [Límite diario de IA](#límite-diario-de-ia)). Con `limite_usuario` o `limite_global` responde 429 con su mensaje; si la RPC falla o devuelve otra cosa, 500 «No se pudo comprobar el límite de uso.». En los dos casos no se llama a Groq. Los errores 400, 401, 404, 409 y 503 no consumen llamada.
+7. **Llamada:** `pedirBorradorGroq` hace `fetch` a `https://api.groq.com/openai/v1/chat/completions` con el modelo `openai/gpt-oss-120b` (`MODELO_IA`), `response_format` `json_schema` con `strict: true` y un tiempo máximo de 15 s (`AbortSignal.timeout`, `TIEMPO_MAXIMO_IA_MS`).
+8. **Datos que salen hacia Groq:** solo marca, modelo, año y la descripción de la orden. **Nunca** cliente, teléfono, email, matrícula, kilómetros ni ids (de la orden, del vehículo o del usuario). La ficha avisa de que no se escriban datos personales en la descripción.
+9. **Delimitación:** las instrucciones van solo en el mensaje de sistema. La descripción va en el mensaje de usuario entre `<<<DESCRIPCION_DEL_TALLER>>>` y `<<<FIN_DESCRIPCION_DEL_TALLER>>>`; el sistema dice que ese texto es un dato y que no se siguen instrucciones que contenga. Las secuencias de tres o más `<` o `>` de la descripción se sustituyen por un espacio, para que no pueda cerrar el bloque.
+10. **Validación de la respuesta:** el texto de `choices[0].message.content` se pasa por `JSON.parse` y por `esquemaBorradorIA` (Zod): `revisiones` (máx. 5 textos) y `lineas` (máx. 8, cada una con `tipo` `pieza` o `mano_obra`, `descripcion` y `cantidad`), con los límites de `src/lib/ordenes.ts` (`TIPOS_LINEA`, `DESCRIPCION_LINEA_MAXIMA`, cantidad > 0, máx. 2 decimales y ≤ 9.999,99). Si algo sobra o no cuadra, se rechaza la respuesta entera (no se recorta). El JSON Schema que se envía a Groq (`ESQUEMA_JSON_BORRADOR`) describe lo mismo, pero los límites se comprueban siempre con Zod.
+11. **Códigos:** 400 petición no válida, 401 sin sesión, 404 orden no encontrada, 409 entregada o sin descripción, 429 límite diario de la app (de usuario o global) o límite de Groq, cada uno con su mensaje, 502 respuesta no válida o fallo de Groq (red u otro estado), 503 sin `GROQ_API_KEY`, 504 tiempo agotado, 500 si falla la consulta a la base de datos o la comprobación del límite. Los errores son JSON `{ error }` con mensajes fijos en español (`ERRORES_BORRADOR`), sin el texto de Groq ni trazas; el servidor solo registra el tipo de fallo, sin la clave ni el prompt. Todas las respuestas llevan `Cache-Control: no-store, private`.
+12. **En la ficha:** `BorradorIA` muestra las revisiones y las líneas (con `ListaResponsive`) como texto. «Usar» copia tipo, descripción y cantidad al formulario «Añadir línea» con el precio vacío; la línea solo se guarda cuando el usuario pulsa «Añadir línea». La descripción de la orden no se toca.
+13. **Sesión caducada en el navegador:** si la respuesta es una redirección (`opaqueredirect` o 3xx) o un 401, se muestra «Tu sesión ha caducado. Vuelve a iniciar sesión.» con enlace a `/login`. Antes de leer el cuerpo se comprueba que el `Content-Type` es JSON: el HTML de una página nunca se lee como JSON.
+
+## Límite diario de IA
+
+Limita el gasto en Groq. Migración: `supabase/migrations/20261224100547_limite_ia.sql`.
+
+- **Límites:** 10 borradores al día para el usuario demo (`demo@taller.example`), 20 para el resto de usuarios y 80 entre todos. El día se cuenta en hora de Madrid (`now() at time zone 'Europe/Madrid'`).
+- **Contadores:** `privado.uso_ia` (por usuario y día) y `privado.uso_ia_global` (por día).
+- **RPC `public.consumir_llamada_ia()`:** única forma de tocar los contadores. Es `security definer`, la puede ejecutar `authenticated` (no `anon`) y toma el usuario de `auth.uid()`, nunca de un dato del cliente. Devuelve `ok`, `limite_usuario`, `limite_global` o `sin_sesion`.
+- **Atómica:** bloquea con `for update` la fila global del día, así que las llamadas simultáneas van de una en una. Si caben los dos límites, suma 1 a los dos contadores en la misma transacción; si no, no suma nada.
+- **Qué cuenta:** cada llamada cuenta aunque Groq falle después.
+- El usuario no puede leer, modificar ni reiniciar los contadores (ni los suyos ni los de otros): solo puede llamar a la RPC.
+
+## Esquema `privado`
+
+- Lo crea la migración del límite de IA y lo usan las tres migraciones de la fase 8.
+- La API de Supabase (PostgREST) solo publica `public` y `graphql_public`, así que lo que hay en `privado` no se puede ver ni llamar desde la app ni con la clave anon.
+- `anon` y `authenticated` no tienen ningún permiso sobre el esquema (tampoco `usage`) ni sobre sus tablas y funciones.
+- Contiene las tablas `uso_ia` y `uso_ia_global` (RLS activado y ninguna política: excepción nombrada en D08, [`DIRECTRICES.md`](../DIRECTRICES.md)), y las funciones `restaurar_datos_demo()` y `proteger_usuario_demo()`.
+
+## Usuario demo
+
+### Datos demo y restauración nocturna
+
+Migración: `supabase/migrations/20261224101112_datos_demo.sql`.
+
+- `privado.restaurar_datos_demo()` (`security definer`, propiedad de `postgres`, sin permiso de ejecución para `public`, `anon` ni `authenticated`) borra y vuelve a crear **solo** los datos del usuario demo.
+- Busca al usuario demo por email. Si no existe, avisa con `raise notice` y no hace nada.
+- Todos los `delete` van filtrados por el `user_id` del demo: órdenes (las líneas caen en cascada), vehículos y clientes.
+- Crea 6 clientes, 8 vehículos y 15 órdenes, todo inventado (teléfonos `60000000X`, emails `@example.com`, matrículas con letras aún no emitidas que empiezan por Z). Reparto: 3 en `recibido`, 3 en `en_reparacion`, 2 en `listo` y 7 en `entregado`; todas al 21 % de IVA salvo una entregada al 10 %.
+- Respeta los triggers: inserta las órdenes en `recibido`, añade las líneas y avanza el estado paso a paso. Las órdenes entregadas quedan con la fecha de la restauración, así que el panel siempre muestra facturación del mes. Las fechas de entrada van de hace 1 a hace 25 días.
+- No toca el contador de IA del demo (es por día).
+- `pg_cron` la ejecuta todos los días a las 03:00 UTC (tarea `restaurar-datos-demo`). La migración no la ejecuta: la primera carga se hace a mano.
+
+### Protección del usuario demo
+
+Migración: `supabase/migrations/20261224101144_proteger_usuario_demo.sql`.
+
+- La contraseña del demo será pública. Con su sesión, cualquiera podría llamar directamente a Supabase Auth (`updateUser`) y cambiarla.
+- El trigger `before update` `proteger_usuario_demo` en `auth.users` rechaza (`usuario_demo_protegido`) cualquier cambio del demo en `encrypted_password`, `email`, `email_change`, `phone`, `phone_change` y `raw_user_meta_data`. Auth devuelve error y no cambia nada.
+- El inicio de sesión sigue funcionando: Auth solo actualiza columnas como `last_sign_in_at` y `updated_at`, que no se bloquean.
+- Vía de escape del administrador, desde el editor SQL: `begin; set local app.permitir_cambio_demo = 'on'; update auth.users ...; commit;`.
 
 ## Calidad
 
@@ -201,5 +244,5 @@ La ficha de una orden no entregada tiene el botón «Proponer borrador con IA».
 
 ## Aún no existe
 
-- Datos demo y despliegue en Vercel (fase 8).
+- Despliegue en Vercel, botón «Probar la demo» y cierre del registro (fase 8).
 - Rutas públicas para clientes, emails y búsqueda de casos parecidos: [`plan-fases-9-12.md`](plan-fases-9-12.md).
