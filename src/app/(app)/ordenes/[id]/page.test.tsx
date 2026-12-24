@@ -110,3 +110,21 @@ describe("PaginaOrden: enlace al PDF", () => {
     expect(screen.getByText(/No se pudieron calcular los totales/)).toBeTruthy();
   });
 });
+
+describe("PaginaOrden: borrador con IA", () => {
+  const BORRADOR = "Proponer borrador con IA";
+
+  it("orden editable con descripción: botón activo y aviso de sugerencia", async () => {
+    await pintar();
+    const boton = screen.getByRole<HTMLButtonElement>("button", { name: BORRADOR });
+    expect(boton.disabled).toBe(false);
+    expect(screen.getByText("Sugerencia de la IA: revísala antes de usarla.")).toBeTruthy();
+  });
+
+  it("orden entregada: sin botón de borrador", async () => {
+    orden = { estado: "entregado", fecha_entrega: "2026-12-22T10:00:00+00:00", iva_porcentaje: 21 };
+    await pintar();
+    expect(screen.queryByRole("button", { name: BORRADOR })).toBeNull();
+    expect(screen.queryByText(/Sugerencia de la IA/)).toBeNull();
+  });
+});

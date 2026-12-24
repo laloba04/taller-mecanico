@@ -23,7 +23,7 @@ import {
   eliminarOrden,
 } from "../actions";
 import { BotonAvanzarEstado } from "../BotonAvanzarEstado";
-import { FormularioLinea } from "../FormularioLinea";
+import { EditorLineas } from "../EditorLineas";
 import { FormularioOrden } from "../FormularioOrden";
 
 export const metadata: Metadata = { title: "Orden de trabajo · Taller mecánico" };
@@ -202,7 +202,13 @@ export default async function PaginaOrden({ params }: { params: Promise<{ id: st
           clave={(l) => l.id}
           vacio="Esta orden aún no tiene líneas."
         />
-        {editable && <FormularioLinea accion={anadirLinea} ordenId={orden.id} />}
+        {editable && (
+          <EditorLineas
+            accion={anadirLinea}
+            ordenId={orden.id}
+            tieneDescripcion={Boolean(orden.descripcion?.trim())}
+          />
+        )}
       </section>
 
       <section className="flex flex-col gap-2" aria-labelledby="titulo-totales">

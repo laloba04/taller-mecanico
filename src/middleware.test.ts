@@ -81,6 +81,24 @@ describe("middleware", () => {
     expect(destino.searchParams.get("siguiente")).toBe(ruta);
   });
 
+  it("sin sesión no deja pedir el borrador con IA: redirige a /login", async () => {
+    const ruta = "/api/ia/borrador";
+    const [patron] = config.matcher;
+    expect(new RegExp(`^${patron}$`).test(ruta)).toBe(true);
+
+    const respuesta = await middleware(
+      new NextRequest(new URL(ruta, "http://localhost:3000"), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ orden_id: "3f1c2a4e-8b7d-4c3a-9f2e-1a2b3c4d5e6f" }),
+      }),
+    );
+
+    const destino = new URL(respuesta.headers.get("location") ?? "");
+    expect(respuesta.status).toBe(307);
+    expect(destino.pathname).toBe("/login");
+  });
+
   it("sin sesión redirige / a /login sin ?siguiente", async () => {
     const respuesta = await middleware(peticion("/"));
 

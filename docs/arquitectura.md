@@ -1,10 +1,10 @@
 # Arquitectura
 
-Describe lo que existe hoy en el código (fases 0–6). Lo que aún no está hecho se indica al final.
+Describe lo que existe hoy en el código (fases 0–7). Lo que aún no está hecho se indica al final.
 
 ## Visión general
 
-Aplicación Next.js 15 (App Router) con Supabase como base de datos y autenticación. Las páginas leen desde Server Components y las escrituras pasan por Server Actions. La única ruta de API es la que genera el PDF de una orden (`/api/ordenes/{id}/{tipo}`).
+Aplicación Next.js 15 (App Router) con Supabase como base de datos y autenticación. Las páginas leen desde Server Components y las escrituras pasan por Server Actions. Hay dos rutas de API: la que genera el PDF de una orden (`/api/ordenes/{id}/{tipo}`) y la que pide a Groq el borrador con IA (`/api/ia/borrador`).
 
 ```mermaid
 flowchart LR
@@ -13,10 +13,13 @@ flowchart LR
   M --> A[Server Actions<br/>validación con Zod]
   M --> C["/auth/confirm<br/>confirma el email"]
   M --> R["/api/ordenes/{id}/{tipo}<br/>PDF (Route Handler)"]
+  M --> IA["/api/ia/borrador<br/>borrador con IA (Route Handler)"]
   P --> S[src/lib/supabase/server.ts]
   A --> S
   C --> S
   R --> S
+  IA --> S
+  IA --> G[Groq<br/>solo marca, modelo, año y descripción]
   S --> DB[(Supabase<br/>Postgres con RLS y triggers)]
   S --> AU[Supabase Auth]
   M --> AU
@@ -29,6 +32,7 @@ flowchart LR
 | `src/app/(auth)/login` | Inicio de sesión y registro |
 | `src/app/auth/confirm` | Route handler que confirma el email del registro |
 | `src/app/api/ordenes/[id]/[tipo]` | Route handler que genera el PDF de presupuesto o factura proforma |
+| `src/app/api/ia/borrador` | Route handler que pide a Groq el borrador de una orden |
 | `src/app/(app)` | Zona con sesión: `clientes`, `vehiculos`, `ordenes`, `historial` y `panel` |
 | `src/components` | Componentes compartidos (`ListaResponsive`, `Buscador`, `BotonEliminar`…) |
 | `src/lib` | Lógica sin interfaz, con sus tests al lado |
@@ -129,6 +133,8 @@ erDiagram
 | `formularios.ts` | Tipos y conversiones comunes de formularios |
 | `busqueda.ts` | Escapado de búsquedas y traducción de errores de base de datos |
 | `formato.ts` | Euros, cantidades y fechas en español |
+| `ia.ts` | Borrador con IA: esquemas Zod, prompt, JSON Schema y llamada a Groq |
+| `borradorCliente.ts` | Petición del navegador a `/api/ia/borrador` y lectura segura de la respuesta |
 | `rutas.ts`, `navegacion.ts`, `confirmacion.ts` | Rutas públicas, menú y confirmación de email |
 
 ## Historial por matrícula
@@ -170,6 +176,23 @@ La ficha del vehículo enlaza a su historial con «Ver historial» (`hrefHistori
 7. **Respuesta:** `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="factura-1234BCD-2026-12-23.pdf"` (fecha de entrega en la factura y de emisión en el presupuesto, en hora de España) y `Cache-Control: no-store, private`, porque son datos privados.
 8. **Fuente:** Helvetica, estándar de PDF (no se incrusta ni se descarga). Su codificación WinAnsi cubre acentos, ñ, ü, «», — y €. Sin corte de palabras con guion, para no partir emails ni modelos.
 
+## Borrador con IA
+
+La ficha de una orden no entregada tiene el botón «Proponer borrador con IA». Pide a Groq qué comprobar y qué piezas y mano de obra son probables. Es solo una sugerencia: no se guarda nada y no lleva precios.
+
+1. **Petición:** el navegador (`src/lib/borradorCliente.ts`) hace `POST /api/ia/borrador` con `{ orden_id }` y nada más, con `redirect: "manual"`.
+2. **Validación:** `esquemaPeticionBorrador` (Zod, `src/lib/ia.ts`) exige un JSON con un uuid y ninguna clave más; también se exige `Content-Type: application/json` y un cuerpo de menos de 1 KB. Si no, 400.
+3. **Sesión:** la ruta no es pública: sin sesión, el middleware redirige a `/login`. La ruta vuelve a llamar a `getUser()` y responde 401 si no hay usuario.
+4. **Solo órdenes del usuario:** la orden se lee en el servidor con `crearClienteServidor` (sin service role), con su vehículo (marca, modelo, año). Si la RLS no devuelve fila, 404 «Orden no encontrada.». Entregada → 409; sin descripción → 409 con otro mensaje.
+5. **Clave:** si falta `GROQ_API_KEY` (solo en el servidor), 503 con un mensaje claro y sin llamar a nadie.
+6. **Llamada:** `pedirBorradorGroq` hace `fetch` a `https://api.groq.com/openai/v1/chat/completions` con el modelo `openai/gpt-oss-120b` (`MODELO_IA`), `response_format` `json_schema` con `strict: true` y un tiempo máximo de 15 s (`AbortSignal.timeout`, `TIEMPO_MAXIMO_IA_MS`).
+7. **Datos que salen hacia Groq:** solo marca, modelo, año y la descripción de la orden. **Nunca** cliente, teléfono, email, matrícula, kilómetros ni ids (de la orden, del vehículo o del usuario). La ficha avisa de que no se escriban datos personales en la descripción.
+8. **Delimitación:** las instrucciones van solo en el mensaje de sistema. La descripción va en el mensaje de usuario entre `<<<DESCRIPCION_DEL_TALLER>>>` y `<<<FIN_DESCRIPCION_DEL_TALLER>>>`; el sistema dice que ese texto es un dato y que no se siguen instrucciones que contenga. Las secuencias de tres o más `<` o `>` de la descripción se sustituyen por un espacio, para que no pueda cerrar el bloque.
+9. **Validación de la respuesta:** el texto de `choices[0].message.content` se pasa por `JSON.parse` y por `esquemaBorradorIA` (Zod): `revisiones` (máx. 5 textos) y `lineas` (máx. 8, cada una con `tipo` `pieza` o `mano_obra`, `descripcion` y `cantidad`), con los límites de `src/lib/ordenes.ts` (`TIPOS_LINEA`, `DESCRIPCION_LINEA_MAXIMA`, cantidad > 0, máx. 2 decimales y ≤ 9.999,99). Si algo sobra o no cuadra, se rechaza la respuesta entera (no se recorta). El JSON Schema que se envía a Groq (`ESQUEMA_JSON_BORRADOR`) describe lo mismo, pero los límites se comprueban siempre con Zod.
+10. **Códigos:** 400 petición no válida, 401 sin sesión, 404 orden no encontrada, 409 entregada o sin descripción, 429 límite de Groq, 502 respuesta no válida o fallo de Groq (red u otro estado), 503 sin `GROQ_API_KEY`, 504 tiempo agotado, 500 si falla la consulta a la base de datos. Los errores son JSON `{ error }` con mensajes fijos en español (`ERRORES_BORRADOR`), sin el texto de Groq ni trazas; el servidor solo registra el tipo de fallo, sin la clave ni el prompt. Todas las respuestas llevan `Cache-Control: no-store, private`.
+11. **En la ficha:** `BorradorIA` muestra las revisiones y las líneas (con `ListaResponsive`) como texto. «Usar» copia tipo, descripción y cantidad al formulario «Añadir línea» con el precio vacío; la línea solo se guarda cuando el usuario pulsa «Añadir línea». La descripción de la orden no se toca.
+12. **Sesión caducada en el navegador:** si la respuesta es una redirección (`opaqueredirect` o 3xx) o un 401, se muestra «Tu sesión ha caducado. Vuelve a iniciar sesión.» con enlace a `/login`. Antes de leer el cuerpo se comprueba que el `Content-Type` es JSON: el HTML de una página nunca se lee como JSON.
+
 ## Calidad
 
 - `npm run check` ejecuta lint, tipos, tests (Vitest) y build.
@@ -178,5 +201,5 @@ La ficha del vehículo enlaza a su historial con «Ver historial» (`hrefHistori
 
 ## Aún no existe
 
-- Borrador con IA y despliegue en Vercel (fases 7–8).
+- Datos demo y despliegue en Vercel (fase 8).
 - Rutas públicas para clientes, emails y búsqueda de casos parecidos: [`plan-fases-9-12.md`](plan-fases-9-12.md).

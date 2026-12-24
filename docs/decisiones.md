@@ -65,3 +65,11 @@ Decisiones que ya están en el código, con el motivo que consta en los comentar
 - **Decisión:** «Facturado» en el panel es la suma con IVA de las órdenes entregadas cuya `fecha_entrega` cae en el mes actual, calculado en hora de España (`Europe/Madrid`), no en UTC. Las órdenes con datos no válidos no suman y se avisa.
 - **Motivo:** decidido por el usuario el 2026-12-23. Una entrega el día 1 a las 00:30 hora española es de ese mes.
 - **Dónde:** `src/lib/panel.ts` (`mesActual`, `facturacionMes`), `src/app/(app)/panel/page.tsx`.
+
+## Borrador con IA desde la ficha de la orden
+- **Decisión:** el borrador se pide desde la ficha de una orden ya creada (y no entregada), no en el alta. El navegador solo envía el id de la orden; la ruta la carga en el servidor con la sesión del usuario y la RLS.
+- **Motivo:** así el cliente no puede mandar a la IA textos o datos que no sean los de su orden, y una orden de otro usuario da 404 como en el resto de la app.
+- **Sin precios:** la IA propone qué comprobar y qué piezas y mano de obra hacen falta, con cantidades, pero no precios: los pone el taller. «Usar» rellena el formulario de línea con el precio vacío y no se guarda nada hasta que el usuario pulsa «Añadir línea» (D16).
+- **Datos que se envían a Groq:** solo marca, modelo, año y descripción de la orden. Nunca cliente, teléfono, email, matrícula, kilómetros ni ids. La descripción va delimitada como datos, separada de las instrucciones, y la ficha avisa de que no se escriban datos personales en ella.
+- **Respuesta:** `json_schema` con `strict: true` y, aun así, validación completa con Zod; si algo no cuadra se rechaza entera (502), no se recorta.
+- **Dónde:** `src/lib/ia.ts`, `src/app/api/ia/borrador/route.ts`, `src/app/(app)/ordenes/BorradorIA.tsx`, `docs/arquitectura.md`.
