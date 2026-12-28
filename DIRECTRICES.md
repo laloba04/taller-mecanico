@@ -16,7 +16,7 @@ Cada regla es comprobable. Testing las verifica una a una con el método indicad
 | D10 | Cálculos de dinero solo en `src/lib/calculos.ts`, en céntimos enteros; los tests cubren 0 líneas, decimales, IVA 21 % y otro tipo de IVA | lectura + tests |
 | D11 | Los estados solo avanzan recibido → en_reparacion → listo → entregado (sin saltos ni retrocesos) | `src/lib/estados.ts` + tests |
 | D12 | Matrícula normalizada (mayúsculas, sin espacios ni guiones) al guardar y al buscar | `src/lib/matricula.ts` + tests + uso en las actions y en la búsqueda |
-| D13 | Sin sesión, toda ruta salvo `/login` y `/auth/*` redirige a `/login` | `src/middleware.ts` (matcher y lógica) + test de la función de rutas públicas |
+| D13 | Sin sesión, toda ruta salvo `/login` redirige a `/login` | `src/middleware.ts` (matcher y lógica) + test de la función de rutas públicas |
 | D14 | Móvil: los listados usan `ListaResponsive`; botones y enlaces de acción con `min-h-11`; sin anchos fijos mayores que `w-96` fuera de prefijos `md:`/`lg:` | grep en `src/app` y `src/components` |
 | D15 | UI en español; importes mostrados con `formatEuro` | grep de `toFixed(` en `src/app` y `src/components` sin resultados |
 | D16 | IA: `/api/ia/borrador` solo en servidor, valida la respuesta de Groq con Zod, devuelve 503 con mensaje claro si falta `GROQ_API_KEY` y solo genera un borrador que el usuario confirma | lectura + test con `fetch` simulado |

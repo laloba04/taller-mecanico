@@ -26,7 +26,7 @@ El cliente pide presupuesto → lo acepta → sigue su coche con un enlace → l
 
 ## Cambios en DIRECTRICES.md (hacer antes de la fase 9)
 
-- **D13 (modificada)** Sin sesión, todo redirige a `/login` salvo `/login`, `/auth/*`, `/solicitar/*`, `/presupuesto/*` y `/seguimiento/*`.
+- **D13 (modificada)** Sin sesión, todo redirige a `/login` salvo `/login`, `/solicitar/*`, `/presupuesto/*` y `/seguimiento/*`.
 - **D19 Rutas públicas.** Solo leen o escriben a través de funciones RPC `security definer` con `set search_path = ''`, con `execute` revocado a `public` y concedido solo a `anon`/`authenticated`. Devuelven los campos mínimos: nunca `user_id`, NIF ni teléfono, y el email solo cuando sea imprescindible.
 - **D20 Tokens públicos.** Aleatorios de al menos 128 bits (`encode(extensions.gen_random_bytes(24), 'hex')`), únicos y nunca derivados de ids ni de matrículas.
 - **D21 Emails.** Enviarlos nunca bloquea la acción que los dispara. Si falta `RESEND_API_KEY`, se omite el envío sin error para el usuario. Las plantillas van en español y los importes con `formatEuro`.
