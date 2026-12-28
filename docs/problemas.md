@@ -4,6 +4,8 @@ Problemas que constan en el historial de git o en el código. Los fallos que Tes
 
 ## Resueltos
 
+Los dos primeros son del registro con confirmación de email, que se retiró en la fase 8 junto con `/auth/confirm`. Se conservan como historia: su código y sus tests ya no existen.
+
 ### La confirmación del email fallaba
 - **Qué pasaba:** al abrir el enlace del correo, el intercambio del `code` por la sesión podía fallar.
 - **Causa:** el middleware refrescaba la sesión también en `/auth/*`. Si había una cookie de sesión inválida, se borraba junto con la cookie del code verifier de PKCE.
@@ -49,7 +51,7 @@ Problemas que constan en el historial de git o en el código. Los fallos que Tes
 
 ## Limitaciones actuales
 
-- **Confirmación de email:** con el enlace por defecto (`code`), la sesión solo se abre sola en el navegador donde se hizo el registro.
+- **Confirmación de email (ya no aplica):** con el enlace por defecto (`code`), la sesión solo se abría sola en el navegador donde se hizo el registro. El registro se retiró en la fase 8.
 - **Foco en los desplegables:** si el foco está en un desplegable justo cuando termina el guardado y su valor guardado cambia, se pierde el foco.
 - **Aviso de orden cambiada:** salta con cualquier cambio en los datos de la orden, aunque en la otra pestaña solo se avanzara el estado. Al recargar se pierde lo escrito.
 - **Listados:** clientes, vehículos y órdenes muestran 100 filas como máximo, sin paginación. Al llegar al límite, la página lo avisa.

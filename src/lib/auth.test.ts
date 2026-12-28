@@ -3,7 +3,6 @@ import {
   MENSAJE_ERROR_GENERICO,
   erroresPorCampo,
   esquemaLogin,
-  esquemaRegistro,
   mensajeErrorAuth,
 } from "./auth";
 
@@ -41,51 +40,11 @@ describe("esquemaLogin", () => {
   });
 });
 
-describe("esquemaRegistro", () => {
-  it("acepta datos válidos", () => {
-    const r = esquemaRegistro.safeParse({
-      email: "ana@taller.es",
-      password: "12345678",
-      confirmacion: "12345678",
-    });
-    expect(r.success).toBe(true);
-  });
-
-  it("exige al menos 8 caracteres", () => {
-    const r = esquemaRegistro.safeParse({
-      email: "ana@taller.es",
-      password: "1234567",
-      confirmacion: "1234567",
-    });
-    expect(r.success).toBe(false);
-    if (!r.success) {
-      expect(erroresPorCampo(r.error).password).toBe(
-        "La contraseña debe tener al menos 8 caracteres.",
-      );
-    }
-  });
-
-  it("exige que la confirmación coincida", () => {
-    const r = esquemaRegistro.safeParse({
-      email: "ana@taller.es",
-      password: "12345678",
-      confirmacion: "87654321",
-    });
-    expect(r.success).toBe(false);
-    if (!r.success) {
-      expect(erroresPorCampo(r.error).confirmacion).toBe("Las contraseñas no coinciden.");
-    }
-  });
-});
-
 describe("mensajeErrorAuth", () => {
   it.each([
     ["invalid_credentials", "Email o contraseña incorrectos."],
     ["email_not_confirmed", "Debes confirmar tu email antes de entrar. Revisa tu correo."],
-    ["user_already_exists", "Ya existe una cuenta con ese email."],
-    ["email_exists", "Ya existe una cuenta con ese email."],
     ["over_request_rate_limit", "Demasiados intentos. Espera unos minutos y vuelve a probar."],
-    ["over_email_send_rate_limit", "Demasiados intentos. Espera unos minutos y vuelve a probar."],
   ])("traduce %s", (code, esperado) => {
     expect(mensajeErrorAuth({ code, message: "Internal detail" })).toBe(esperado);
   });

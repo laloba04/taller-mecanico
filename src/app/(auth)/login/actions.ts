@@ -1,29 +1,21 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import {
-  MENSAJE_ERROR_GENERICO,
-  erroresPorCampo,
-  esquemaLogin,
-  esquemaRegistro,
-  mensajeErrorAuth,
-} from "@/lib/auth";
-import { destinoSeguro, origenDesdeCabeceras } from "@/lib/rutas";
+import { erroresPorCampo, esquemaLogin, mensajeErrorAuth } from "@/lib/auth";
+import { MENSAJE_ERROR_DEMO, credencialesDemo } from "@/lib/demo";
+import { textoDe } from "@/lib/formularios";
+import { RUTA_INICIO, destinoSeguro } from "@/lib/rutas";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
 export type EstadoFormularioAuth = {
   error?: string;
   errores?: Record<string, string>;
-  exito?: string;
   /** Email introducido, para no obligar a reescribirlo tras un error. */
   email?: string;
 };
 
-function textoDe(formData: FormData, campo: string): string | null {
-  const valor = formData.get(campo);
-  return typeof valor === "string" ? valor : null;
-}
+/** Estado del botón de la demo: solo un mensaje fijo, nunca las credenciales. */
+export type EstadoDemo = { error?: string };
 
 export async function iniciarSesion(
   _estadoPrevio: EstadoFormularioAuth,
@@ -47,34 +39,23 @@ export async function iniciarSesion(
   redirect(destinoSeguro(textoDe(formData, "siguiente")));
 }
 
-export async function registrarse(
-  _estadoPrevio: EstadoFormularioAuth,
-  formData: FormData,
-): Promise<EstadoFormularioAuth> {
-  const email = textoDe(formData, "email") ?? "";
-  const resultado = esquemaRegistro.safeParse({
-    email,
-    password: textoDe(formData, "password"),
-    confirmacion: textoDe(formData, "confirmacion"),
-  });
-  if (!resultado.success) {
-    return { errores: erroresPorCampo(resultado.error), email };
+/**
+ * Entra con el usuario demo. Las credenciales se leen en el servidor y no salen
+ * de él: ni en el estado devuelto ni en los logs (por eso el fallo no se registra).
+ * Ignora lo que envíe el navegador, así que no hay entrada que validar con Zod (D09).
+ */
+export async function entrarEnDemo(): Promise<EstadoDemo> {
+  const credenciales = credencialesDemo();
+  if (!credenciales) return { error: MENSAJE_ERROR_DEMO };
+
+  try {
+    const supabase = await crearClienteServidor();
+    const { error } = await supabase.auth.signInWithPassword(credenciales);
+    if (error) return { error: MENSAJE_ERROR_DEMO };
+  } catch {
+    return { error: MENSAJE_ERROR_DEMO };
   }
 
-  const origen = origenDesdeCabeceras(await headers());
-  if (!origen) {
-    return { error: MENSAJE_ERROR_GENERICO, email };
-  }
-
-  const supabase = await crearClienteServidor();
-  const { error } = await supabase.auth.signUp({
-    email: resultado.data.email,
-    password: resultado.data.password,
-    options: { emailRedirectTo: `${origen}/auth/confirm` },
-  });
-  if (error) {
-    return { error: mensajeErrorAuth(error), email };
-  }
-
-  return { exito: "Revisa tu correo para confirmar la cuenta.", email: resultado.data.email };
+  // Fuera del try: `redirect` funciona lanzando una excepción.
+  redirect(RUTA_INICIO);
 }

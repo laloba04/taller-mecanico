@@ -33,19 +33,19 @@ Decisiones que ya están en el código, con el motivo que consta en los comentar
 - **Motivo:** que `1234 bcd` y `1234-BCD` sean el mismo vehículo.
 - **Dónde:** `src/lib/matricula.ts`, D12, commit `b127764`.
 
-## El middleware no toca `/auth/*`
-- **Decisión:** esas rutas salen del middleware antes de crear el cliente de Supabase.
-- **Motivo:** refrescar ahí la sesión podía borrar la cookie que necesita la confirmación del email. Ver [`problemas.md`](problemas.md).
-- **Dónde:** `src/middleware.ts`, `src/lib/rutas.ts`, commit `64f1092`.
+## El middleware no toca `/auth/*` (retirada)
+- **Decisión:** esas rutas salían del middleware antes de crear el cliente de Supabase.
+- **Motivo:** refrescar ahí la sesión podía borrar la cookie que necesitaba la confirmación del email. Ver [`problemas.md`](problemas.md).
+- **Dónde:** commit `64f1092`. Se retiró en la fase 8 con el registro: ya no hay rutas `/auth/*` y la única pública es `/login`.
 
-## `/auth/confirm` acepta dos formatos de enlace
-- **Decisión:** admite `token_hash` + `type` y también `code` (PKCE), con prioridad para el primero.
+## `/auth/confirm` acepta dos formatos de enlace (retirada)
+- **Decisión:** admitía `token_hash` + `type` y también `code` (PKCE), con prioridad para el primero.
 - **Motivo:** `token_hash` no depende de cookies; `code` es lo que envía la plantilla de correo por defecto de Supabase.
-- **Dónde:** `src/lib/confirmacion.ts`, `src/app/auth/confirm/route.ts`.
+- **Dónde:** la ruta y `src/lib/confirmacion.ts` se eliminaron en la fase 8 con el registro.
 
 ## Los errores internos no llegan al usuario
-- **Decisión:** los códigos de error se traducen a mensajes fijos en español. En la confirmación de email, el servidor registra solo el tipo de fallo, sin tokens ni datos personales.
-- **Dónde:** `src/lib/busqueda.ts` (`mensajeErrorBD`), `src/lib/confirmacion.ts`, D17.
+- **Decisión:** los códigos de error se traducen a mensajes fijos en español. El botón de la demo usa un único mensaje para cualquier fallo.
+- **Dónde:** `src/lib/busqueda.ts` (`mensajeErrorBD`), `src/lib/auth.ts` (`mensajeErrorAuth`), `src/lib/demo.ts`, D17.
 
 ## Carpetas de build separadas
 - **Decisión:** `next dev` escribe en `.next-dev` y `next build` en `.next`.
@@ -94,3 +94,15 @@ Decisiones que ya están en el código, con el motivo que consta en los comentar
   - La página *User Management › Using triggers* presenta los triggers en `auth.users` como la forma admitida de reaccionar a cambios, y avisa de que el error de un trigger hace fallar la operación de Auth, que es el efecto que se busca.
 - **Detalle:** el inicio de sesión sigue funcionando porque solo se bloquean esas columnas. El administrador puede hacer cambios desde el editor SQL con `set local app.permitir_cambio_demo = 'on'`.
 - **Dónde:** `supabase/migrations/20261224101144_proteger_usuario_demo.sql`.
+
+## Registro cerrado
+- **Decisión:** la app no permite crear cuentas. Se eliminó la acción de servidor `registrarse`, no solo su pestaña, y con ella la confirmación de email, que no tenía otro uso (no hay recuperación de contraseña ni invitaciones).
+- **Motivo:** decidido por el usuario el 2026-12-28, antes de publicar la app. Una Server Action se puede llamar aunque la interfaz no la muestre.
+- **Límite:** la clave anon es pública, así que el alta directa contra Supabase Auth solo se cierra desactivando «Allow new users to sign up» en el proyecto.
+- **Dónde:** `src/app/(auth)/login/`, `src/lib/auth.ts`, `src/lib/rutas.ts`.
+
+## La demo se abre desde el servidor
+- **Decisión:** el botón «Probar la demo» llama a una Server Action sin credenciales en la petición. El servidor lee `DEMO_EMAIL` y `DEMO_PASSWORD`; la página solo decide si muestra el botón.
+- **Motivo:** se entra con un clic y la contraseña no aparece en el HTML, en el JavaScript ni en las respuestas. Si faltan las variables, no hay botón y el resto del login funciona igual.
+- **Sin logs:** los fallos no se registran, para no arriesgarse a escribir las credenciales. A cambio, si la demo falla, hay que mirar los registros de Auth en Supabase.
+- **Dónde:** `src/lib/demo.ts`, `src/app/(auth)/login/actions.ts` (`entrarEnDemo`), `src/app/(auth)/login/AccesoDemo.tsx`.

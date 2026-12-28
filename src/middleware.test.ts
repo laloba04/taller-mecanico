@@ -5,11 +5,6 @@ import { config, middleware } from "./middleware";
 
 const URL_SUPABASE = "https://abcdefghijklmnop.supabase.co";
 const CLAVE = "sb-abcdefghijklmnop-auth-token";
-const VERIFIERS = {
-  [`${CLAVE}-code-verifier`]: "base64-ImFiYyI",
-  [`${CLAVE}-flow-0123456789abcdef0123456789abcdef-code-verifier`]: "base64-ImFiYyI",
-  [`${CLAVE}-flows-code-verifier`]: "base64-WyIwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZiJd",
-};
 
 function peticion(ruta: string, cookies: Record<string, string> = {}): NextRequest {
   const cabecera = Object.entries(cookies)
@@ -48,8 +43,8 @@ afterEach(() => {
 });
 
 describe("middleware", () => {
-  it("en /login sin sesión deja pasar y no borra las cookies *-code-verifier de PKCE", async () => {
-    const respuesta = await middleware(peticion("/login", VERIFIERS));
+  it("en /login sin sesión deja pasar sin tocar las cookies", async () => {
+    const respuesta = await middleware(peticion("/login"));
 
     expect(respuesta.headers.get("location")).toBeNull();
     expect(respuesta.headers.get("x-middleware-next")).toBe("1");
@@ -58,7 +53,7 @@ describe("middleware", () => {
   });
 
   it("sin sesión redirige una ruta privada a /login con ?siguiente (D13)", async () => {
-    const respuesta = await middleware(peticion("/clientes?q=1", VERIFIERS));
+    const respuesta = await middleware(peticion("/clientes?q=1"));
 
     const destino = new URL(respuesta.headers.get("location") ?? "");
     expect(respuesta.status).toBe(307);
@@ -105,14 +100,12 @@ describe("middleware", () => {
     expect(respuesta.headers.get("location")).toBe("http://localhost:3000/login");
   });
 
-  it("no toca la sesión en /auth/* (ni llama a Supabase ni escribe cookies)", async () => {
-    const respuesta = await middleware(
-      peticion("/auth/confirm?code=abc", { ...VERIFIERS, [CLAVE]: sesionCodificada() }),
-    );
+  it("/auth/confirm ya no es pública: sin sesión redirige a /login", async () => {
+    const respuesta = await middleware(peticion("/auth/confirm?code=abc"));
 
-    expect(respuesta.headers.get("location")).toBeNull();
-    expect(respuesta.headers.getSetCookie()).toEqual([]);
-    expect(fetchSimulado).not.toHaveBeenCalled();
+    const destino = new URL(respuesta.headers.get("location") ?? "");
+    expect(respuesta.status).toBe(307);
+    expect(destino.pathname).toBe("/login");
   });
 
   it("con sesión válida redirige /login a /panel", async () => {

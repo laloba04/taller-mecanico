@@ -13,21 +13,7 @@ export const esquemaLogin = z.object({
     .min(1, { error: "Introduce tu contraseña." }),
 });
 
-export const esquemaRegistro = z
-  .object({
-    email: campoEmail,
-    password: z
-      .string({ error: "Introduce una contraseña." })
-      .min(8, { error: "La contraseña debe tener al menos 8 caracteres." }),
-    confirmacion: z.string({ error: "Repite la contraseña." }),
-  })
-  .refine((datos) => datos.password === datos.confirmacion, {
-    error: "Las contraseñas no coinciden.",
-    path: ["confirmacion"],
-  });
-
 export type DatosLogin = z.infer<typeof esquemaLogin>;
-export type DatosRegistro = z.infer<typeof esquemaRegistro>;
 
 export const MENSAJE_ERROR_GENERICO = "No se pudo completar la operación. Inténtalo de nuevo.";
 
@@ -36,11 +22,7 @@ const MENSAJE_DEMASIADOS_INTENTOS = "Demasiados intentos. Espera unos minutos y 
 const MENSAJES_POR_CODIGO: Readonly<Record<string, string>> = {
   invalid_credentials: "Email o contraseña incorrectos.",
   email_not_confirmed: "Debes confirmar tu email antes de entrar. Revisa tu correo.",
-  user_already_exists: "Ya existe una cuenta con ese email.",
-  email_exists: "Ya existe una cuenta con ese email.",
   over_request_rate_limit: MENSAJE_DEMASIADOS_INTENTOS,
-  over_email_send_rate_limit: MENSAJE_DEMASIADOS_INTENTOS,
-  weak_password: "La contraseña es demasiado débil. Elige otra más segura.",
 };
 
 /**

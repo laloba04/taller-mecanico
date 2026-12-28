@@ -1,6 +1,6 @@
 # Arquitectura
 
-Describe lo que existe hoy en el código (fases 0–7). Lo que aún no está hecho se indica al final.
+Describe lo que existe hoy en el código (fases 0–7 y parte A de la fase 8). Lo que aún no está hecho se indica al final.
 
 ## Visión general
 
@@ -11,12 +11,10 @@ flowchart LR
   N[Navegador] --> M[src/middleware.ts<br/>refresca sesión y protege rutas]
   M --> P[Server Components<br/>lectura]
   M --> A[Server Actions<br/>validación con Zod]
-  M --> C["/auth/confirm<br/>confirma el email"]
   M --> R["/api/ordenes/{id}/{tipo}<br/>PDF (Route Handler)"]
   M --> IA["/api/ia/borrador<br/>borrador con IA (Route Handler)"]
   P --> S[src/lib/supabase/server.ts]
   A --> S
-  C --> S
   R --> S
   IA --> S
   IA --> G[Groq<br/>solo marca, modelo, año y descripción]
@@ -29,8 +27,7 @@ flowchart LR
 
 | Carpeta | Contenido |
 |---|---|
-| `src/app/(auth)/login` | Inicio de sesión y registro |
-| `src/app/auth/confirm` | Route handler que confirma el email del registro |
+| `src/app/(auth)/login` | Inicio de sesión y botón «Probar la demo» |
 | `src/app/api/ordenes/[id]/[tipo]` | Route handler que genera el PDF de presupuesto o factura proforma |
 | `src/app/api/ia/borrador` | Route handler que pide a Groq el borrador de una orden |
 | `src/app/(app)` | Zona con sesión: `clientes`, `vehiculos`, `ordenes`, `historial` y `panel` |
@@ -43,14 +40,13 @@ El cliente de navegador (`src/lib/supabase/client.ts`) está definido, pero ning
 
 ## Sesión y rutas
 
-1. El middleware deja pasar `/auth/*` sin tocar la sesión.
-2. En el resto de rutas llama a `getUser()`, que refresca el token.
-3. Sin sesión, redirige a `/login?siguiente=…`. Con sesión, `/login` redirige a `/panel`.
-4. `src/app/(app)/layout.tsx` vuelve a comprobar el usuario, como segunda defensa.
+1. El middleware llama a `getUser()` en todas las rutas, y así refresca el token.
+2. La única ruta pública es `/login`. Sin sesión, el resto redirige a `/login?siguiente=…`. Con sesión, `/login` redirige a `/panel`.
+3. `src/app/(app)/layout.tsx` vuelve a comprobar el usuario, como segunda defensa.
 
 `destinoSeguro` (`src/lib/rutas.ts`) solo acepta rutas internas en `siguiente`, para evitar redirecciones abiertas.
 
-El registro envía un correo cuyo enlace vuelve a `/auth/confirm`, que acepta `token_hash` + `type` o `code` (PKCE).
+No hay registro: la app no tiene ninguna acción que cree cuentas, ni confirmación de email (`/auth/confirm` se retiró con él). Las cuentas las crea el administrador en Supabase. Quitarlo de la app no impide llamar directamente a Supabase Auth con la clave anon: para eso hay que desactivar las altas en el proyecto (prueba 21 de la fase 8 en [`pruebas-manuales.md`](pruebas-manuales.md)).
 
 ## Cómo se guarda un dato
 
@@ -136,7 +132,8 @@ erDiagram
 | `formato.ts` | Euros, cantidades y fechas en español |
 | `ia.ts` | Borrador con IA: esquemas Zod, prompt, JSON Schema y llamada a Groq |
 | `borradorCliente.ts` | Petición del navegador a `/api/ia/borrador` y lectura segura de la respuesta |
-| `rutas.ts`, `navegacion.ts`, `confirmacion.ts` | Rutas públicas, menú y confirmación de email |
+| `rutas.ts`, `navegacion.ts` | Rutas públicas y menú |
+| `demo.ts` | Credenciales del usuario demo, leídas del entorno del servidor |
 
 ## Historial por matrícula
 
@@ -215,6 +212,14 @@ Limita el gasto en Groq. Migración: `supabase/migrations/20261224100547_limite_
 
 ## Usuario demo
 
+### Botón «Probar la demo»
+
+- `credencialesDemo` (`src/lib/demo.ts`) lee `DEMO_EMAIL` y `DEMO_PASSWORD` en el servidor en cada llamada. Si falta alguna o está en blanco devuelve `null`.
+- `/login` se renderiza en cada petición (`force-dynamic`) y solo usa ese resultado para decidir si muestra el botón y su aviso: los datos son ficticios, se restauran cada noche y no hay que escribir datos personales.
+- El botón envía la Server Action `entrarEnDemo`, que ignora lo que mande el navegador, inicia la sesión con esas credenciales y redirige a `/panel`.
+- Si faltan las variables no se llama a Supabase. Cualquier fallo devuelve el mismo mensaje fijo, sin email, contraseña ni mensaje original, y no se registra nada.
+- Tras entrar, la sesión es la normal de Supabase: su cookie y el token sí identifican al usuario demo. Lo que no llega al navegador es la contraseña.
+
 ### Datos demo y restauración nocturna
 
 Migración: `supabase/migrations/20261224101112_datos_demo.sql`.
@@ -244,5 +249,5 @@ Migración: `supabase/migrations/20261224101144_proteger_usuario_demo.sql`.
 
 ## Aún no existe
 
-- Despliegue en Vercel, botón «Probar la demo» y cierre del registro (fase 8).
+- Despliegue en Vercel y README final (fase 8).
 - Rutas públicas para clientes, emails y búsqueda de casos parecidos: [`plan-fases-9-12.md`](plan-fases-9-12.md).

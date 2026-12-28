@@ -24,8 +24,7 @@ export async function crearClienteServidor() {
         } catch {
           // Solo falla en Server Components, donde Next no permite escribir
           // cookies (el middleware refresca allí la sesión). En Server Actions
-          // y Route Handlers `set` no lanza, así que la cookie del code
-          // verifier de PKCE que escribe `signUp` llega al navegador.
+          // y Route Handlers `set` no lanza.
         }
       },
     },
