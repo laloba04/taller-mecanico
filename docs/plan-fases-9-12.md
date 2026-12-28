@@ -221,7 +221,7 @@ Variables nuevas (en `.env.example` y en Vercel, nunca en el chat): `RESEND_API_
 
 ### 12.4 Endurecer la app
 - **Cabeceras** en `next.config.ts`: HSTS, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` y `Permissions-Policy`.
-- **CSP con nonce en `src/middleware.ts`**, no en `next.config.ts`: una CSP estática obligaría a usar `'unsafe-inline'`. Hay que integrarla con el refresco de sesión que ya hace el middleware, incluida la salida temprana de `/auth/*`. Las páginas con nonce tienen que renderizarse de forma dinámica.
+- **CSP con nonce en `src/middleware.ts`**, no en `next.config.ts`: una CSP estática obligaría a usar `'unsafe-inline'`. Hay que integrarla con el refresco de sesión que ya hace el middleware. Las páginas con nonce tienen que renderizarse de forma dinámica.
 - Test que comprueba que todas las cabeceras están en las respuestas.
 - **Server Actions**: revisar una a una que validan con Zod y que no confían en ningún dato del cliente (ids, estado, `user_id`). Ahora mismo la propiedad del dato la garantiza el RLS. Decidir si se añade además una comprobación explícita de usuario (por ejemplo, un helper `requerirUsuario()`) y apuntar la decisión en `decisiones.md`.
 - **RLS y advisors**: revisar las políticas de todas las tablas, incluidas las de las fases 9–11 (que los `update` tengan `using` y `with check`, que las funciones `security definer` tengan `search_path` vacío). Pasar los advisors de seguridad de Supabase y corregir o justificar cada aviso.
